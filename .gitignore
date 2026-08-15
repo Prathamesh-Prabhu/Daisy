@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-electron/
+release/
+win-unpacked/
+daisy_db.json
+.env
+.env.*
+!.env.example
+*.log
