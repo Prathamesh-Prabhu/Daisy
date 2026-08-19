@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Daisy - Main Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Epilogue:wght@700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-secondary-container": "#725f00",
+                        "error": "#ffb4ab",
+                        "background": "#131313",
+                        "outline-variant": "#484555",
+                        "secondary-container": "#ffdb3c",
+                        "on-error-container": "#ffdad6",
+                        "inverse-on-surface": "#313030",
+                        "on-surface-variant": "#c9c4d8",
+                        "inverse-primary": "#5d3fe0",
+                        "on-primary-fixed-variant": "#441cc8",
+                        "surface-variant": "#353534",
+                        "on-tertiary-fixed-variant": "#004f53",
+                        "tertiary-fixed-dim": "#00dce7",
+                        "outline": "#928ea1",
+                        "surface-container-high": "#2a2a2a",
+                        "on-primary": "#2e009c",
+                        "primary": "#c9bfff",
+                        "on-error": "#690005",
+                        "inverse-surface": "#e5e2e1",
+                        "on-primary-fixed": "#1a0063",
+                        "on-surface": "#e5e2e1",
+                        "secondary": "#fff9ef",
+                        "primary-container": "#917eff",
+                        "surface-container-lowest": "#0e0e0e",
+                        "tertiary": "#00dce7",
+                        "on-background": "#e5e2e1",
+                        "tertiary-fixed": "#70f6ff",
+                        "surface-container-highest": "#353534",
+                        "error-container": "#93000a",
+                        "on-tertiary-container": "#002f32",
+                        "on-tertiary": "#00373a",
+                        "primary-fixed": "#e5deff",
+                        "on-secondary-fixed": "#221b00",
+                        "on-primary-container": "#28008a",
+                        "surface-container": "#201f1f",
+                        "secondary-fixed": "#ffe16d",
+                        "on-tertiary-fixed": "#002022",
+                        "on-secondary-fixed-variant": "#544600",
+                        "surface": "#131313",
+                        "surface-tint": "#c9bfff",
+                        "surface-bright": "#3a3939",
+                        "surface-container-low": "#1c1b1b",
+                        "surface-dim": "#131313",
+                        "primary-fixed-dim": "#c9bfff",
+                        "tertiary-container": "#00a0a9",
+                        "secondary-fixed-dim": "#e9c400",
+                        "on-secondary": "#3a3000"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    spacing: {
+                        "margin-desktop": "32px",
+                        "bento-gap": "12px",
+                        "margin-mobile": "16px",
+                        "gutter": "16px",
+                        "unit": "4px"
+                    },
+                    fontFamily: {
+                        "title-md": ["Plus Jakarta Sans"],
+                        "body-base": ["Plus Jakarta Sans"],
+                        "label-caps": ["Plus Jakarta Sans"],
+                        "headline-lg-mobile": ["Epilogue"],
+                        "display-lg": ["Epilogue"],
+                        "headline-lg": ["Epilogue"]
+                    },
+                    fontSize: {
+                        "title-md": ["18px", { lineHeight: "24px", fontWeight: "700" }],
+                        "body-base": ["15px", { lineHeight: "22px", fontWeight: "500" }],
+                        "label-caps": ["11px", { lineHeight: "14px", letterSpacing: "0.1em", fontWeight: "800" }],
+                        "headline-lg-mobile": ["28px", { lineHeight: "36px", fontWeight: "700" }],
+                        "display-lg": ["48px", { lineHeight: "56px", letterSpacing: "-0.04em", fontWeight: "800" }],
+                        "headline-lg": ["32px", { lineHeight: "40px", letterSpacing: "-0.02em", fontWeight: "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Neo-Brutalist utility classes */
+        .neo-border { border: 2px solid white; }
+        @media (min-width: 768px) { .neo-border { border-width: 3px; } }
+        .neo-shadow { box-shadow: 4px 4px 0px 0px white; }
+        .neo-shadow-hover:hover { box-shadow: 6px 6px 0px 0px white; transform: scale(1.02); }
+        .neo-shadow-active:active { box-shadow: 0px 0px 0px 0px white; transform: translate(4px, 4px); }
+        
+        .bento-card {
+            background-color: theme('colors.surface-container-high');
+            border: 2px solid white;
+            box-shadow: 4px 4px 0px 0px white;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+        
+        .bento-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background-color: theme('colors.primary');
+        }
+
+        .category-bar-yellow::before { background-color: theme('colors.secondary-container'); }
+        .category-bar-cyan::before { background-color: theme('colors.tertiary'); }
+
+        .internal-divider { border-bottom: 1px solid theme('colors.outline-variant'); }
+    </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col font-body-base">
+<!-- TopAppBar -->
+<header class="bg-background dark:bg-background docked full-width top-0 flex justify-between items-center w-full px-margin-mobile py-4 sticky z-40">
+<button class="text-primary dark:text-primary hover:text-primary-container Active: translate-y-0.5 transition-transform">
+<span class="material-symbols-outlined text-2xl">menu</span>
+</button>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg font-extrabold text-primary dark:text-primary tracking-tighter">
+            Daisy
+        </h1>
+<div class="w-8 h-8 rounded-full border-2 border-white overflow-hidden bg-surface-variant flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface-variant text-sm">person</span>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-margin-mobile md:px-margin-desktop py-8 md:py-12 mb-24 md:mb-0">
+<div class="grid grid-cols-1 md:grid-cols-12 gap-bento-gap">
+<!-- Daily Seed (Main Task) -->
+<div class="bento-card md:col-span-8 p-6 flex flex-col justify-between min-h-[300px]">
+<div class="internal-divider pb-4 mb-4 flex justify-between items-start">
+<div>
+<span class="font-label-caps text-label-caps text-primary uppercase tracking-widest block mb-2">Daily Seed</span>
+<h2 class="font-headline-lg-mobile text-headline-lg-mobile md:font-display-lg md:text-display-lg font-extrabold leading-tight">Ship Neo-Brutalist Design System</h2>
+</div>
+<span class="material-symbols-outlined text-4xl text-primary" style="font-variation-settings: 'FILL' 1;">local_florist</span>
+</div>
+<div class="mt-auto">
+<div class="flex items-center gap-4 mb-6">
+<div class="h-3 w-full bg-surface-container border-2 border-white relative">
+<div class="absolute inset-y-0 left-0 bg-primary w-[65%] border-r-2 border-white"></div>
+</div>
+<span class="font-label-caps text-label-caps font-bold">65%</span>
+</div>
+<button class="w-full md:w-auto bg-primary text-on-primary border-2 border-white font-title-md text-title-md px-8 py-3 neo-shadow neo-shadow-hover neo-shadow-active transition-all flex items-center justify-center gap-2">
+<span class="material-symbols-outlined">play_arrow</span>
+                        Focus Mode
+                    </button>
+</div>
+</div>
+<!-- Digital Garden Status -->
+<div class="bento-card category-bar-yellow md:col-span-4 p-6 flex flex-col justify-between">
+<div class="internal-divider pb-4 mb-4">
+<span class="font-label-caps text-label-caps text-secondary-container uppercase tracking-widest block mb-2">Garden Status</span>
+<h3 class="font-title-md text-title-md font-bold">Blooming</h3>
+</div>
+<div class="grid grid-cols-2 gap-4 flex-1 items-center">
+<div class="text-center">
+<span class="block text-4xl font-extrabold text-secondary-container mb-1">12</span>
+<span class="font-label-caps text-label-caps text-outline">Seeds Planted</span>
+</div>
+<div class="text-center border-l border-outline-variant">
+<span class="block text-4xl font-extrabold text-secondary-container mb-1">4</span>
+<span class="font-label-caps text-label-caps text-outline">Harvested</span>
+</div>
+</div>
+</div>
+<!-- Quick Capture -->
+<div class="bento-card category-bar-cyan md:col-span-12 lg:col-span-6 p-6">
+<div class="internal-divider pb-4 mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary">bolt</span>
+<h3 class="font-title-md text-title-md font-bold">Quick Capture</h3>
+</div>
+<div class="space-y-4">
+<div class="relative">
+<label class="sr-only" for="capture">New Thought</label>
+<input class="w-full bg-background border-2 border-white text-on-surface p-4 font-body-base focus:border-primary focus:outline-none focus:ring-0 placeholder-outline-variant" id="capture" placeholder="Plant a new thought..." type="text"/>
+</div>
+<div class="flex gap-2 flex-wrap">
+<span class="px-3 py-1 bg-surface-container border border-white font-label-caps text-label-caps rounded-full flex items-center gap-1 cursor-pointer hover:bg-surface-variant">
+<span class="material-symbols-outlined text-[14px]">sell</span> #idea
+                        </span>
+<span class="px-3 py-1 bg-surface-container border border-white font-label-caps text-label-caps rounded-full flex items-center gap-1 cursor-pointer hover:bg-surface-variant">
+<span class="material-symbols-outlined text-[14px]">sell</span> #todo
+                        </span>
+<button class="ml-auto bg-tertiary text-on-tertiary border-2 border-white px-4 py-2 font-label-caps text-label-caps neo-shadow neo-shadow-hover neo-shadow-active transition-all">
+                            Save Seed
+                        </button>
+</div>
+</div>
+</div>
+<!-- Recent Activity (Spanning remaining space) -->
+<div class="bento-card md:col-span-12 lg:col-span-6 p-6">
+<div class="internal-divider pb-4 mb-4">
+<h3 class="font-title-md text-title-md font-bold">Recent Sproutings</h3>
+</div>
+<ul class="space-y-4">
+<li class="flex items-start gap-4 group cursor-pointer">
+<div class="w-10 h-10 bg-primary-container border-2 border-white flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-on-primary-container">check</span>
+</div>
+<div>
+<p class="font-body-base font-bold group-hover:text-primary transition-colors">Review Q3 Roadmaps</p>
+<p class="font-label-caps text-label-caps text-outline mt-1">2 hours ago • Harvested</p>
+</div>
+</li>
+<li class="flex items-start gap-4 group cursor-pointer">
+<div class="w-10 h-10 bg-surface-container border-2 border-white flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-on-surface">edit_note</span>
+</div>
+<div>
+<p class="font-body-base font-bold group-hover:text-primary transition-colors">Draft Blog Post</p>
+<p class="font-label-caps text-label-caps text-outline mt-1">5 hours ago • Seeded</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden bg-surface dark:bg-surface fixed bottom-0 left-0 w-full z-40 flex justify-around items-center px-4 py-3 pb-safe docked full-width bottom-0 rounded-t-full border-t-2 border-black shadow-[0px_-4px_0px_0px_rgba(0,0,0,1)]">
+<a class="text-on-surface-variant p-2 hover:scale-110 transition-transform flex flex-col items-center" href="#">
+<span class="material-symbols-outlined">search</span>
+</a>
+<a class="bg-secondary-container text-on-secondary-container border-2 border-black p-2 rounded-full shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:scale-110 transition-transform flex flex-col items-center Active: shadow-none translate-y-0.5" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">add_box</span>
+</a>
+<a class="text-on-surface-variant p-2 hover:scale-110 transition-transform flex flex-col items-center" href="#">
+<span class="material-symbols-outlined">notifications</span>
+</a>
+<a class="text-on-surface-variant p-2 hover:scale-110 transition-transform flex flex-col items-center" href="#">
+<span class="material-symbols-outlined">settings</span>
+</a>
+</nav>
+<!-- SideNav (Desktop Only - Inferred from NavigationDrawer component) -->
+<aside class="hidden md:flex bg-surface dark:bg-surface h-full w-72 border-r-2 border-black dark:border-white shadow-[4px_0px_0px_0px_rgba(0,0,0,1)] fixed inset-y-0 left-0 z-50 flex-col p-6 translate-x-[-100%] transition-transform" id="desktop-sidebar">
+<!-- Sidebar content would go here, matching NavigationDrawer spec -->
+<div class="flex items-center gap-4 mb-8">
+<div class="w-12 h-12 bg-primary border-2 border-black rounded-full flex items-center justify-center overflow-hidden">
+<span class="material-symbols-outlined text-on-primary">face</span>
+</div>
+<div>
+<h2 class="font-title-md text-title-md font-bold text-primary dark:text-primary">Daisy Garden</h2>
+<p class="font-body-base text-body-base text-outline">Productivity Bloom</p>
+</div>
+</div>
+<nav class="flex-1 flex flex-col gap-2">
+<a class="bg-primary-container text-on-primary-container border-2 border-black font-bold flex items-center gap-4 p-3 rounded-xl shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-1 transition-all Active: shadow-none translate-x-1 translate-y-1" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">today</span>
+<span class="font-title-md text-title-md">Daily Template</span>
+</a>
+<a class="text-on-surface flex items-center gap-4 p-3 hover:bg-surface-variant hover:translate-x-1 transition-all font-title-md text-title-md rounded-xl" href="#">
+<span class="material-symbols-outlined">dashboard_customize</span>
+<span>Templates</span>
+</a>
+</nav>
+</aside>
+</body></html>

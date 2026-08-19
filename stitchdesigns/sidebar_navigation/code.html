@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Daisy Navigation Drawer</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;800&amp;family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-secondary-container": "#725f00",
+                      "error": "#ffb4ab",
+                      "background": "#131313",
+                      "outline-variant": "#484555",
+                      "secondary-container": "#ffdb3c",
+                      "on-error-container": "#ffdad6",
+                      "inverse-on-surface": "#313030",
+                      "on-surface-variant": "#c9c4d8",
+                      "inverse-primary": "#5d3fe0",
+                      "on-primary-fixed-variant": "#441cc8",
+                      "surface-variant": "#353534",
+                      "on-tertiary-fixed-variant": "#004f53",
+                      "tertiary-fixed-dim": "#00dce7",
+                      "outline": "#928ea1",
+                      "surface-container-high": "#2a2a2a",
+                      "on-primary": "#2e009c",
+                      "primary": "#c9bfff",
+                      "on-error": "#690005",
+                      "inverse-surface": "#e5e2e1",
+                      "on-primary-fixed": "#1a0063",
+                      "on-surface": "#e5e2e1",
+                      "secondary": "#fff9ef",
+                      "primary-container": "#917eff",
+                      "surface-container-lowest": "#0e0e0e",
+                      "tertiary": "#00dce7",
+                      "on-background": "#e5e2e1",
+                      "tertiary-fixed": "#70f6ff",
+                      "surface-container-highest": "#353534",
+                      "error-container": "#93000a",
+                      "on-tertiary-container": "#002f32",
+                      "on-tertiary": "#00373a",
+                      "primary-fixed": "#e5deff",
+                      "on-secondary-fixed": "#221b00",
+                      "on-primary-container": "#28008a",
+                      "surface-container": "#201f1f",
+                      "secondary-fixed": "#ffe16d",
+                      "on-tertiary-fixed": "#002022",
+                      "on-secondary-fixed-variant": "#544600",
+                      "surface": "#131313",
+                      "surface-tint": "#c9bfff",
+                      "surface-bright": "#3a3939",
+                      "surface-container-low": "#1c1b1b",
+                      "surface-dim": "#131313",
+                      "primary-fixed-dim": "#c9bfff",
+                      "tertiary-container": "#00a0a9",
+                      "secondary-fixed-dim": "#e9c400",
+                      "on-secondary": "#3a3000"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "margin-desktop": "32px",
+                      "bento-gap": "12px",
+                      "margin-mobile": "16px",
+                      "gutter": "16px",
+                      "unit": "4px"
+              },
+              "fontFamily": {
+                      "title-md": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "body-base": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "label-caps": [
+                              "Plus Jakarta Sans"
+                      ],
+                      "headline-lg-mobile": [
+                              "Epilogue"
+                      ],
+                      "display-lg": [
+                              "Epilogue"
+                      ],
+                      "headline-lg": [
+                              "Epilogue"
+                      ]
+              },
+              "fontSize": {
+                      "title-md": [
+                              "18px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-base": [
+                              "15px",
+                              {
+                                      "lineHeight": "22px",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "label-caps": [
+                              "11px",
+                              {
+                                      "lineHeight": "14px",
+                                      "letterSpacing": "0.1em",
+                                      "fontWeight": "800"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "28px",
+                              {
+                                      "lineHeight": "36px",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "display-lg": [
+                              "48px",
+                              {
+                                      "lineHeight": "56px",
+                                      "letterSpacing": "-0.04em",
+                                      "fontWeight": "800"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "40px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ]
+              }
+            }
+          }
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background min-h-screen text-on-background font-body-base">
+<!-- Navigation Drawer Component -->
+<aside class="fixed inset-y-0 left-0 z-50 flex flex-col p-6 bg-surface dark:bg-surface h-full w-72 border-r-2 border-black dark:border-white shadow-[4px_0px_0px_0px_rgba(0,0,0,1)]">
+<!-- Profile Header -->
+<div class="flex items-center gap-4 mb-8 pb-6 border-b-2 border-black dark:border-white">
+<img alt="User profile" class="w-14 h-14 rounded-full border-2 border-black bg-secondary-container object-cover" data-alt="A neo-brutalist style avatar illustration of a stylized daisy flower with bright expressive yellow and purple colors on a solid dark background, featuring thick outlines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA20lZVjAevuNbInjOLy9MD4CRxmHmCNmFDd1eU-jX7MrZgo3E60l0z9Wxz4SsFyM9GyBWB3vhF75a5TFtHBGXK79wY8Uqe2WZ-O8JiRkzsX7AZnK_wApfgkqGJSqDZPNprVsvwqdWjhmETleRM6t3H05MlYdstZDFikuhSPRbjVa9c7O6gIdKGtPnM-tVCyUaU4VO128tWLpjrB2Tg0VgqjMIWhmC5MLTixJWkx6X52-FkENCJskcI"/>
+<div class="flex flex-col">
+<h1 class="font-headline-lg text-headline-lg text-primary tracking-tighter leading-none">Daisy Garden</h1>
+<span class="font-body-base text-body-base text-on-surface-variant mt-1">Productivity Bloom</span>
+</div>
+</div>
+<!-- Navigation Menu -->
+<nav class="flex-1 flex flex-col gap-2">
+<!-- Active Tab: Daily Template -->
+<a class="bg-primary-container text-on-primary-container border-2 border-black font-bold flex items-center gap-4 p-3 rounded-xl shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-transform hover:translate-x-1" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">today</span>
+<span class="font-title-md text-title-md">Daily Template</span>
+</a>
+<!-- Inactive Tab: Templates -->
+<a class="text-on-surface flex items-center gap-4 p-3 rounded-xl hover:bg-surface-variant hover:translate-x-1 transition-all" href="#">
+<span class="material-symbols-outlined">dashboard_customize</span>
+<span class="font-title-md text-title-md">Templates</span>
+</a>
+<!-- Inactive Tab: Theme -->
+<a class="text-on-surface flex items-center gap-4 p-3 rounded-xl hover:bg-surface-variant hover:translate-x-1 transition-all" href="#">
+<span class="material-symbols-outlined">palette</span>
+<span class="font-title-md text-title-md">Theme</span>
+</a>
+<!-- Inactive Tab: Calendar -->
+<a class="text-on-surface flex items-center gap-4 p-3 rounded-xl hover:bg-surface-variant hover:translate-x-1 transition-all" href="#">
+<span class="material-symbols-outlined">calendar_month</span>
+<span class="font-title-md text-title-md">Calendar</span>
+</a>
+<!-- Inactive Tab: Archive -->
+<a class="text-on-surface flex items-center gap-4 p-3 rounded-xl hover:bg-surface-variant hover:translate-x-1 transition-all" href="#">
+<span class="material-symbols-outlined">archive</span>
+<span class="font-title-md text-title-md">Archive</span>
+</a>
+</nav>
+<!-- Bottom Action -->
+<div class="mt-auto pt-6">
+<a class="text-on-surface-variant flex items-center gap-4 p-3 rounded-xl hover:text-error hover:bg-error-container/20 hover:translate-x-1 transition-all" href="#">
+<span class="material-symbols-outlined">logout</span>
+<span class="font-title-md text-title-md">Sign Out</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Canvas (Dummy content to show the sidebar docked) -->
+<main class="ml-72 p-margin-desktop min-h-screen flex items-center justify-center relative overflow-hidden">
+
+<div class="max-w-2xl w-full z-10 border-2 border-black bg-surface-container rounded-xl p-8 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+<h2 class="font-display-lg text-display-lg text-primary mb-4">Daily Canvas</h2>
+<p class="font-body-base text-body-base text-on-surface-variant">Select a template from the sidebar to begin building your digital garden layout. This space embodies expressive utility, blending high performance with vibrant Gen Z energy.</p>
+</div>
+</main>
+</body></html>

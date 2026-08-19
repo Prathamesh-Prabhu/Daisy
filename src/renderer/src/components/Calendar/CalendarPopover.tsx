@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, ExternalLink } from 'lucide-react';
 import { ThemeTokens } from '../../theme';
 import { CalendarEvent, Task } from '../../../../shared/types';
 
@@ -7,6 +7,7 @@ interface CalendarPopoverProps {
   selectedDate: string; // YYYY-MM-DD
   onSelectDate: (dateStr: string) => void;
   onClose: () => void;
+  onOpenFullCalendar?: () => void;
   activeTheme: ThemeTokens;
   events?: CalendarEvent[];
   tasks?: Task[];
@@ -17,6 +18,7 @@ export const CalendarPopover: React.FC<CalendarPopoverProps> = ({
   selectedDate,
   onSelectDate,
   onClose,
+  onOpenFullCalendar,
   activeTheme,
   events = [],
   tasks = [],
@@ -27,7 +29,6 @@ export const CalendarPopover: React.FC<CalendarPopoverProps> = ({
     return new Date(y, m - 1, d || 1);
   });
 
-  // Handle Escape key to close
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -48,41 +49,57 @@ export const CalendarPopover: React.FC<CalendarPopoverProps> = ({
     });
   }, [viewDate, compact]);
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const handlePrevMonth = () => {
+    setViewDate(new Date(year, month - 1, 1));
+  };
 
+  const handleNextMonth = () => {
+    setViewDate(new Date(year, month + 1, 1));
+  };
+
+  const handleToday = () => {
+    const today = new Date();
+    setViewDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    onSelectDate(`${today.getFullYear()}-${mm}-${dd}`);
+  };
+
+  // Calendar matrix calculation
   const calendarCells = useMemo(() => {
-    const firstDayOfMonth = new Date(year, month, 1);
-    const startingDayOfWeek = firstDayOfMonth.getDay();
+    const firstDayIndex = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    const todayStr = new Date().toISOString().split('T')[0];
 
     const cells: Array<{
       dateStr: string;
       dayNumber: number;
       isCurrentMonth: boolean;
-      isToday: boolean;
       isSelected: boolean;
+      isToday: boolean;
       hasEvents: boolean;
-      hasContests: boolean;
       hasTasks: boolean;
     }> = [];
 
-    // Previous month days
-    for (let i = startingDayOfWeek - 1; i >= 0; i--) {
-      const prevDay = daysInPrevMonth - i;
-      const prevMonthDate = new Date(year, month - 1, prevDay);
-      const mm = String(prevMonthDate.getMonth() + 1).padStart(2, '0');
-      const dd = String(prevDay).padStart(2, '0');
-      const dateStr = `${prevMonthDate.getFullYear()}-${mm}-${dd}`;
+    // Previous month filler days
+    for (let i = firstDayIndex - 1; i >= 0; i--) {
+      const d = daysInPrevMonth - i;
+      const prevMonth = month === 0 ? 11 : month - 1;
+      const prevYear = month === 0 ? year - 1 : year;
+      const mm = String(prevMonth + 1).padStart(2, '0');
+      const dd = String(d).padStart(2, '0');
+      const dateStr = `${prevYear}-${mm}-${dd}`;
+
       cells.push({
         dateStr,
-        dayNumber: prevDay,
+        dayNumber: d,
         isCurrentMonth: false,
-        isToday: dateStr === todayStr,
         isSelected: dateStr === selectedDate,
-        hasEvents: false,
-        hasContests: false,
-        hasTasks: false,
+        isToday: dateStr === todayStr,
+        hasEvents: events.some((e) => e.date === dateStr),
+        hasTasks: tasks.some((t) => t.date === dateStr),
       });
     }
 
@@ -92,166 +109,132 @@ export const CalendarPopover: React.FC<CalendarPopoverProps> = ({
       const dd = String(d).padStart(2, '0');
       const dateStr = `${year}-${mm}-${dd}`;
 
-      const cellEvents = events.filter((e) => e.date === dateStr);
-      const cellHasEvents = cellEvents.length > 0;
-      const cellHasContests = cellEvents.some((e) => e.category === 'Contest');
-      const cellHasTasks = tasks.some((t) => t.date === dateStr);
-
       cells.push({
         dateStr,
         dayNumber: d,
         isCurrentMonth: true,
-        isToday: dateStr === todayStr,
         isSelected: dateStr === selectedDate,
-        hasEvents: cellHasEvents,
-        hasContests: cellHasContests,
-        hasTasks: cellHasTasks,
+        isToday: dateStr === todayStr,
+        hasEvents: events.some((e) => e.date === dateStr),
+        hasTasks: tasks.some((t) => t.date === dateStr),
       });
     }
 
-    // Next month days to complete 42 cells (or 35 if compact)
-    const totalCellsNeeded = 42;
-    const remaining = totalCellsNeeded - cells.length;
+    // Next month filler days (fill up to 35 or 42 grid cells)
+    const remaining = (7 - (cells.length % 7)) % 7;
     for (let d = 1; d <= remaining; d++) {
-      const nextMonthDate = new Date(year, month + 1, d);
-      const mm = String(nextMonthDate.getMonth() + 1).padStart(2, '0');
+      const nextMonth = month === 11 ? 0 : month + 1;
+      const nextYear = month === 11 ? year + 1 : year;
+      const mm = String(nextMonth + 1).padStart(2, '0');
       const dd = String(d).padStart(2, '0');
-      const dateStr = `${nextMonthDate.getFullYear()}-${mm}-${dd}`;
+      const dateStr = `${nextYear}-${mm}-${dd}`;
+
       cells.push({
         dateStr,
         dayNumber: d,
         isCurrentMonth: false,
-        isToday: dateStr === todayStr,
         isSelected: dateStr === selectedDate,
-        hasEvents: false,
-        hasContests: false,
-        hasTasks: false,
+        isToday: dateStr === todayStr,
+        hasEvents: events.some((e) => e.date === dateStr),
+        hasTasks: tasks.some((t) => t.date === dateStr),
       });
     }
 
     return cells;
-  }, [year, month, selectedDate, todayStr, events, tasks]);
+  }, [year, month, selectedDate, events, tasks]);
 
-  const handlePrevMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setViewDate(new Date(year, month - 1, 1));
-  };
-
-  const handleNextMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setViewDate(new Date(year, month + 1, 1));
-  };
-
-  const handleJumpToday = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const now = new Date();
-    setViewDate(new Date(now.getFullYear(), now.getMonth(), 1));
-    onSelectDate(todayStr);
-  };
-
-  // Ensure opaque elevated background for the popover across all themes
-  const popoverBg = useMemo(() => {
-    if (activeTheme.id === 'glass') return 'rgba(26, 26, 32, 0.98)';
-    if (activeTheme.id === 'daisy') return '#FFF8EF';
-    if (activeTheme.id === 'light') return '#FFFFFF';
-    if (activeTheme.id === 'dark') return '#18181B';
-    if (activeTheme.id === 'focus') return '#172421';
-    if (activeTheme.id === 'midnight') return '#1E293B';
-    return activeTheme.surface;
-  }, [activeTheme]);
+  const weekDayHeaders = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 bg-black/50 backdrop-blur-sm select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-xs select-none animate-fade-in"
       onClick={onClose}
-      style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >
       <div
-        className={`w-full ${compact ? 'max-w-[276px] p-2.5' : 'max-w-[320px] p-4'} rounded-2xl border shadow-2xl overflow-hidden flex flex-col transition-all animate-[fadeIn_0.15s_ease-out]`}
+        className="w-full max-w-xs rounded-2xl border-2 p-4 animate-slide-up shadow-2xl flex flex-col gap-3 relative overflow-hidden"
         style={{
-          backgroundColor: popoverBg,
-          borderColor: activeTheme.outlineVariant,
+          backgroundColor: activeTheme.surface,
+          borderColor: activeTheme.border,
+          boxShadow: activeTheme.isDark
+            ? '0 15px 35px rgba(0,0,0,0.8), 4px 4px 0px 0px #ffffff'
+            : '0 15px 35px rgba(0,0,0,0.2), 4px 4px 0px 0px #000000',
           color: activeTheme.textPrimary,
-          boxShadow: activeTheme.ambientShadow,
-          backdropFilter: 'blur(20px)',
-          WebkitAppRegion: 'no-drag',
-        } as React.CSSProperties}
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Calendar Header */}
-        <div
-          className={`flex items-center justify-between ${compact ? 'pb-2 mb-1' : 'pb-3 mb-2'} border-b`}
-          style={{ borderColor: activeTheme.outlineVariant + '40' }}
-        >
-          <div className="flex items-center gap-1">
-            <button
-              onClick={handlePrevMonth}
-              className="p-1 rounded-full hover:bg-surface-container-high transition-colors"
-              title="Previous Month"
-            >
-              <ChevronLeft className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
-            </button>
-            <span className={`font-bold ${compact ? 'text-xs' : 'text-sm'} px-1`}>{monthName}</span>
-            <button
-              onClick={handleNextMonth}
-              className="p-1 rounded-full hover:bg-surface-container-high transition-colors"
-              title="Next Month"
-            >
-              <ChevronRight className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
-            </button>
+        {/* Header bar */}
+        <div className="flex items-center justify-between pb-2 border-b-2" style={{ borderColor: activeTheme.outlineVariant + '40' }}>
+          <div className="flex items-center gap-1.5">
+            <span className="font-headline font-bold text-xs">
+              {monthName}
+            </span>
           </div>
 
           <div className="flex items-center gap-1">
             <button
-              onClick={handleJumpToday}
-              className={`font-semibold ${compact ? 'text-[10px] px-2 py-0.5' : 'text-xs px-2 py-1'} rounded transition-colors hover:opacity-80`}
-              style={{
-                backgroundColor: activeTheme.accentSoft,
-                color: activeTheme.primary,
-              }}
+              onClick={handleToday}
+              className="px-2 py-0.5 text-[10px] font-bold rounded-lg border hover:bg-surface-container transition-colors cursor-pointer"
+              style={{ borderColor: activeTheme.border }}
             >
               Today
             </button>
             <button
+              onClick={handlePrevMonth}
+              className="p-1 rounded-lg border hover:bg-surface-container transition-colors cursor-pointer"
+              style={{ borderColor: activeTheme.border }}
+              title="Previous Month"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={handleNextMonth}
+              className="p-1 rounded-lg border hover:bg-surface-container transition-colors cursor-pointer"
+              style={{ borderColor: activeTheme.border }}
+              title="Next Month"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+            <button
               onClick={onClose}
-              className="p-1 rounded-full hover:bg-red-500 hover:text-white transition-colors"
+              className="p-1 rounded-lg hover:bg-surface-container transition-colors cursor-pointer ml-1"
               title="Close"
             >
-              <X className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Calendar Grid */}
-        <div className="space-y-1">
-          {/* Weekday Row */}
-          <div
-            className="grid grid-cols-7 gap-1 text-center font-bold text-[9px] uppercase tracking-wider"
-            style={{ color: activeTheme.textMuted }}
-          >
-            <div>S</div>
-            <div>M</div>
-            <div>T</div>
-            <div>W</div>
-            <div>T</div>
-            <div>F</div>
-            <div>S</div>
+        {/* Calendar Grid Container */}
+        <div>
+          {/* Weekday Labels */}
+          <div className="grid grid-cols-7 gap-1 text-center mb-1">
+            {weekDayHeaders.map((day, idx) => (
+              <div
+                key={idx}
+                className="text-[10px] font-extrabold uppercase py-0.5"
+                style={{ color: activeTheme.textMuted }}
+              >
+                {day}
+              </div>
+            ))}
           </div>
 
-          {/* Dates Grid */}
-          <div className="grid grid-cols-7 gap-1 text-center text-xs">
+          {/* Day Cells */}
+          <div className="grid grid-cols-7 gap-1">
             {calendarCells.map((cell, idx) => {
               let bg = 'transparent';
               let textColor = activeTheme.textPrimary;
-              let opacity = cell.isCurrentMonth ? 1 : 0.35;
+              let opacity = 1;
 
               if (cell.isSelected) {
-                bg = activeTheme.primary;
-                textColor = activeTheme.onPrimary;
-                opacity = 1;
+                bg = activeTheme.primaryContainer;
+                textColor = activeTheme.onPrimaryContainer;
               } else if (cell.isToday) {
-                bg = activeTheme.accentSoft;
-                textColor = activeTheme.primary;
+                bg = activeTheme.surfaceContainerHigh;
+              }
+
+              if (!cell.isCurrentMonth) {
+                opacity = 0.35;
               }
 
               return (
@@ -260,32 +243,33 @@ export const CalendarPopover: React.FC<CalendarPopoverProps> = ({
                   onClick={() => {
                     onSelectDate(cell.dateStr);
                   }}
-                  className={`${compact ? 'h-7 text-[11px]' : 'h-8 text-xs'} rounded-full flex flex-col items-center justify-center relative font-medium transition-all hover:bg-surface-container-high cursor-pointer`}
+                  className={`${compact ? 'h-7 text-[11px]' : 'h-8 text-xs'} rounded-xl border-2 flex flex-col items-center justify-center relative font-bold transition-all hover:border-primary cursor-pointer`}
                   style={{
                     backgroundColor: bg,
                     color: textColor,
+                    borderColor: cell.isSelected ? activeTheme.border : cell.isToday ? activeTheme.border : 'transparent',
                     opacity,
                   }}
                 >
                   <span>{cell.dayNumber}</span>
                   {/* Indicators */}
                   <div className="absolute bottom-0.5 flex gap-[2px]">
-                    {cell.hasContests && (
+                    {cell.hasEvents && (
                       <div
-                        className="w-1 h-1 rounded-full"
-                        style={{ backgroundColor: cell.isSelected ? '#FFFFFF' : '#EF4444' }}
-                      />
-                    )}
-                    {cell.hasEvents && !cell.hasContests && (
-                      <div
-                        className="w-1 h-1 rounded-full"
-                        style={{ backgroundColor: cell.isSelected ? '#FFFFFF' : activeTheme.primary }}
+                        className="w-1 h-1 rounded-full border"
+                        style={{
+                          backgroundColor: activeTheme.secondaryContainer,
+                          borderColor: activeTheme.border,
+                        }}
                       />
                     )}
                     {cell.hasTasks && (
                       <div
-                        className="w-1 h-1 rounded-full"
-                        style={{ backgroundColor: cell.isSelected ? '#FFFFFF' : activeTheme.tertiary }}
+                        className="w-1 h-1 rounded-full border"
+                        style={{
+                          backgroundColor: activeTheme.tertiary,
+                          borderColor: activeTheme.border,
+                        }}
                       />
                     )}
                   </div>
@@ -294,6 +278,21 @@ export const CalendarPopover: React.FC<CalendarPopoverProps> = ({
             })}
           </div>
         </div>
+
+        {/* Footer with Open Full Calendar */}
+        {onOpenFullCalendar && (
+          <button
+            onClick={onOpenFullCalendar}
+            className="w-full py-2 rounded-xl border-2 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-surface-container-high transition-colors cursor-pointer mt-1"
+            style={{
+              backgroundColor: activeTheme.surfaceContainer,
+              borderColor: activeTheme.border,
+            }}
+          >
+            <span>Open Full Calendar</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     </div>
   );

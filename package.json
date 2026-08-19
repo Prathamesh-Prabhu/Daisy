@@ -1,7 +1,7 @@
 {
   "name": "daisy",
   "productName": "Daisy",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A calm, personal desktop productivity companion for Windows",
   "main": "dist-electron/main/index.js",
   "author": "Daisy Team",
@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "npx tsx tests/localCalendar.test.ts && npx tsx tests/calendarUtils.test.ts",
+    "test": "npx tsx tests/localCalendar.test.ts && npx tsx tests/calendarUtils.test.ts && npx tsx tests/commandParser.test.ts && npx tsx tests/templateEngine.test.ts && npx tsx tests/reminderScheduler.test.ts",
     "lint": "tsc --noEmit",
     "dist": "npm run build && electron-builder --win"
   },

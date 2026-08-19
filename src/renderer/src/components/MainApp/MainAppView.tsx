@@ -1,713 +1,377 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Task,
   CalendarEvent,
   AppSettings,
+  DailyTemplate,
   ThemeId,
-  EventCategory,
-  Priority,
+  NotificationPayload,
 } from '../../../../shared/types';
-import {
-  getCurrentAndNextEvent,
-  formatEventTimeString,
-} from '../../../../shared/calendarUtils';
-import { getTheme, THEMES, ThemeTokens } from '../../theme';
-import { DaisyLogo } from '../Common/DaisyLogo';
-import { CalendarPopover } from '../Calendar/CalendarPopover';
+import { getLocalTodayStr } from '../../../../shared/calendarUtils';
+import { getTheme, ThemeTokens } from '../../theme';
+import { AppShell } from './AppShell';
+import { MainNavTab } from './Sidebar';
+import { DailyPlanningView } from './DailyPlanningView';
+import { TasksView } from './TasksView';
+import { CalendarView } from './CalendarView';
+import { TemplatesView } from './TemplatesView';
+import { SettingsView } from './SettingsView';
+import { CommandPalette } from '../CommandPalette/CommandPalette';
 import { AddEventModal } from '../Calendar/AddEventModal';
-import {
-  Calendar as CalendarIcon,
-  Clock,
-  CheckSquare,
-  Settings as SettingsIcon,
-  Plus,
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  Trash2,
-  X,
-  Minus,
-  Square,
-  Tag,
-  Trophy,
-  BookOpen,
-  GraduationCap,
-  Bell,
-  User,
-  ExternalLink,
-  Palette,
-  Timer,
-  CheckCircle2,
-} from 'lucide-react';
+import { audioService } from '../../services/audioService';
+import { useCurrentTime } from '../../services/useCurrentTime';
 
 export const MainAppView: React.FC = () => {
-  const [selectedDate, setSelectedDate] = useState<string>(
-    () => new Date().toISOString().split('T')[0]
-  );
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const { currentTime, todayStr } = useCurrentTime(1000);
+  const [selectedDate, setSelectedDate] = useState<string>(() => todayStr);
+  const [activeTab, setActiveTab] = useState<MainNavTab>('today');
+
+  // If user is on 'today' tab and midnight rolls over, advance selectedDate to new today
+  useEffect(() => {
+    if (activeTab === 'today') {
+      setSelectedDate(todayStr);
+    }
+  }, [todayStr, activeTab]);
+  
+  // Date-scoped and global collections
+  const [dateTasks, setDateTasks] = useState<Task[]>([]);
+  const [allTasks, setAllTasks] = useState<Task[]>([]);
+  const [dateEvents, setDateEvents] = useState<CalendarEvent[]>([]);
+  const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
+  const [templates, setTemplates] = useState<DailyTemplate[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [activeTab, setActiveTab] = useState<'daily' | 'settings'>('daily');
 
-  // Modals & Popovers
-  const [showCalendarPopover, setShowCalendarPopover] = useState(false);
+  // Command Palette & Modals
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [addModalMode, setAddModalMode] = useState<'intent' | 'event' | 'task' | null>(null);
-  const [isAddingInlineTask, setIsAddingInlineTask] = useState(false);
-  const [inlineTaskTitle, setInlineTaskTitle] = useState('');
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
 
-  const activeTheme: ThemeTokens = getTheme(settings?.theme);
+  const activeTheme: ThemeTokens = useMemo(() => {
+    return getTheme(settings?.theme);
+  }, [settings?.theme]);
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  // Synchronize HTML element dark/light class
+  useEffect(() => {
+    if (activeTheme.isDark) {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    } else {
+      document.documentElement.classList.add('light');
+      document.documentElement.classList.remove('dark');
+    }
+  }, [activeTheme.isDark]);
 
-  const formattedDateTitle = useMemo(() => {
-    const [y, m, d] = selectedDate.split('-').map(Number);
-    const dateObj = new Date(y, m - 1, d);
-    return dateObj.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-    });
-  }, [selectedDate]);
+  // Active Daily Template
+  const activeTemplate: DailyTemplate = useMemo(() => {
+    if (settings?.activeTemplateId && templates.length > 0) {
+      const found = templates.find((t) => t.id === settings.activeTemplateId);
+      if (found) return found;
+    }
+    return templates[0] || {
+      id: 'tpl-default-daily',
+      name: 'Daily Recurring Tasks',
+      isDefault: true,
+      createdAt: '',
+      updatedAt: '',
+      tasks: [],
+    };
+  }, [templates, settings?.activeTemplateId]);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       if (window.daisyAPI) {
-        const [fetchedTasks, fetchedEvents, fetchedSettings] = await Promise.all([
+        const [
+          fetchedDateTasks,
+          fetchedAllTasks,
+          fetchedDateEvents,
+          fetchedAllEvents,
+          fetchedTemplates,
+          fetchedSettings,
+        ] = await Promise.all([
           window.daisyAPI.getTasks(selectedDate),
+          window.daisyAPI.getAllTasks?.() || window.daisyAPI.getTasks(selectedDate),
           window.daisyAPI.getCalendarEvents(selectedDate),
+          window.daisyAPI.getAllCalendarEvents(),
+          window.daisyAPI.getTemplates?.() || Promise.resolve([]),
           window.daisyAPI.getSettings(),
         ]);
-        setTasks(fetchedTasks);
-        setEvents(fetchedEvents);
+
+        setDateTasks(fetchedDateTasks || []);
+        setAllTasks(fetchedAllTasks || []);
+        setDateEvents(fetchedDateEvents || []);
+        setAllEvents(fetchedAllEvents || []);
+        if (fetchedTemplates && fetchedTemplates.length > 0) {
+          setTemplates(fetchedTemplates);
+        }
         setSettings(fetchedSettings);
       }
     } catch (err) {
-      console.error('Failed to fetch MainApp data:', err);
+      console.error('Failed to load MainApp workspace data:', err);
     }
-  };
+  }, [selectedDate]);
 
   useEffect(() => {
     loadData();
+
+    // Listen for background state synchronization across windows
     if (window.daisyAPI?.onStateUpdate) {
       const cleanup = window.daisyAPI.onStateUpdate(() => {
         loadData();
       });
       return cleanup;
     }
-  }, [selectedDate]);
+  }, [loadData]);
 
-  // Date Navigation
-  const handlePrevDay = () => {
-    const [y, m, d] = selectedDate.split('-').map(Number);
-    const dt = new Date(y, m - 1, d - 1);
-    const mm = String(dt.getMonth() + 1).padStart(2, '0');
-    const dd = String(dt.getDate()).padStart(2, '0');
-    setSelectedDate(`${dt.getFullYear()}-${mm}-${dd}`);
-  };
+  // Global Keyboard Shortcut: Ctrl + Space in renderer window triggers command palette window
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        if (window.daisyAPI?.triggerCommandPalette) {
+          window.daisyAPI.triggerCommandPalette();
+        } else {
+          setIsCommandPaletteOpen((prev) => !prev);
+        }
+      }
+    };
 
-  const handleNextDay = () => {
-    const [y, m, d] = selectedDate.split('-').map(Number);
-    const dt = new Date(y, m - 1, d + 1);
-    const mm = String(dt.getMonth() + 1).padStart(2, '0');
-    const dd = String(dt.getDate()).padStart(2, '0');
-    setSelectedDate(`${dt.getFullYear()}-${mm}-${dd}`);
-  };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
-  const handleToday = () => {
-    setSelectedDate(todayStr);
-  };
+  // Listen for navigation tab updates from command palette launcher or widget
+  useEffect(() => {
+    if (window.daisyAPI?.onNavigateTab) {
+      const cleanup = window.daisyAPI.onNavigateTab((tab: string) => {
+        if (tab === 'calendar:add-event' || tab === 'event') {
+          setActiveTab('calendar');
+          setAddModalMode('event');
+        } else if (['today', 'tasks', 'calendar', 'templates', 'settings'].includes(tab)) {
+          setActiveTab(tab as MainNavTab);
+        }
+      });
+      return cleanup;
+    }
+  }, []);
 
-  // Task Actions
+  // Listen for main process command palette trigger or notification audio trigger
+  useEffect(() => {
+    if (window.daisyAPI?.onOpenCommandPalette) {
+      const cleanup = window.daisyAPI.onOpenCommandPalette(() => {
+        if (window.daisyAPI?.triggerCommandPalette) {
+          window.daisyAPI.triggerCommandPalette();
+        } else {
+          setIsCommandPaletteOpen(true);
+        }
+      });
+      return cleanup;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (window.daisyAPI?.onNotificationTriggered) {
+      const cleanup = window.daisyAPI.onNotificationTriggered((payload: NotificationPayload) => {
+        if (payload.soundEnabled) {
+          audioService.playSound(payload.soundProfile || 'chime');
+        }
+      });
+      return cleanup;
+    }
+  }, []);
+
+  // Task Operations (Canonical Store)
   const handleToggleTask = async (id: string) => {
-    setTasks((prev) =>
+    // Optimistic update
+    setDateTasks((prev) =>
       prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
     );
+    setAllTasks((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
+    );
+
     if (window.daisyAPI) {
       await window.daisyAPI.toggleTask(id);
     }
   };
 
-  const handleAddInlineTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inlineTaskTitle.trim() || !window.daisyAPI) return;
-    const title = inlineTaskTitle.trim();
-    setInlineTaskTitle('');
-    setIsAddingInlineTask(false);
-
-    const created = await window.daisyAPI.addTask({
-      title,
-      date: selectedDate,
-      completed: false,
-      priority: 'medium',
-      position: tasks.length,
-    });
-    setTasks((prev) => [...prev, created]);
+  const handleAddTask = async (
+    taskData: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
+  ) => {
+    if (window.daisyAPI) {
+      await window.daisyAPI.addTask(taskData);
+      await loadData();
+    }
   };
 
   const handleDeleteTask = async (id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+    // Optimistic update
+    setDateTasks((prev) => prev.filter((t) => t.id !== id));
+    setAllTasks((prev) => prev.filter((t) => t.id !== id));
+
     if (window.daisyAPI) {
       await window.daisyAPI.deleteTask(id);
     }
   };
 
-  // Event Actions
+  // Event Operations
   const handleSaveEvent = async (
     eventData: Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>
   ) => {
     if (window.daisyAPI) {
       await window.daisyAPI.addCalendarEvent(eventData);
-      loadData();
+      await loadData();
     }
   };
 
-  const handleSaveTask = async (
-    taskData: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
+  const handleUpdateEvent = async (
+    id: string,
+    updates: Partial<CalendarEvent>
   ) => {
     if (window.daisyAPI) {
-      const created = await window.daisyAPI.addTask(taskData);
-      setTasks((prev) => [...prev, created]);
+      await window.daisyAPI.updateCalendarEvent(id, updates);
+      await loadData();
     }
   };
 
   const handleDeleteEvent = async (id: string) => {
     if (window.daisyAPI) {
       await window.daisyAPI.deleteCalendarEvent(id);
-      loadData();
+      await loadData();
     }
   };
 
-  const handleOpenContestUrl = async (url?: string) => {
-    if (!url || !window.daisyAPI) return;
-    await window.daisyAPI.openExternalUrl(url);
+  // Template Operations
+  const handleSaveTemplate = async (template: DailyTemplate) => {
+    if (window.daisyAPI) {
+      await window.daisyAPI.saveTemplate(template);
+      await loadData();
+    }
   };
 
-  const handleSelectTheme = async (themeId: ThemeId) => {
-    if (!window.daisyAPI) return;
-    const updated = await window.daisyAPI.saveSettings({ theme: themeId });
-    setSettings(updated);
+  const handleResetTemplates = async () => {
+    if (window.daisyAPI) {
+      const reset = await window.daisyAPI.resetTemplatesToDefault();
+      setTemplates(reset);
+      await loadData();
+    }
   };
 
-  const handleToggleLaunchOnStartup = async () => {
-    if (!window.daisyAPI || !settings) return;
-    const nextVal = !(settings.launchOnStartup ?? true);
-    const updated = await window.daisyAPI.saveSettings({ launchOnStartup: nextVal });
-    setSettings(updated);
+  const handleSelectActiveTemplate = async (templateId: string) => {
+    if (window.daisyAPI) {
+      const updated = await window.daisyAPI.saveSettings({ activeTemplateId: templateId });
+      setSettings(updated);
+    }
   };
 
-  const currentNextStatus = useMemo(() => {
-    return getCurrentAndNextEvent(events);
-  }, [events]);
+  // Settings & Theme Operations
+  const handleSaveSettings = async (updates: Partial<AppSettings>) => {
+    if (window.daisyAPI) {
+      const updated = await window.daisyAPI.saveSettings(updates);
+      setSettings(updated);
+    }
+  };
 
-  const completedCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks]);
-  const progressPercent = useMemo(
-    () => (tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0),
-    [tasks, completedCount]
-  );
+  const handleToggleTheme = async () => {
+    const nextTheme: ThemeId = activeTheme.isDark ? 'light' : 'dark';
+    await handleSaveSettings({ theme: nextTheme });
+  };
 
   return (
-    <div
-      className={`h-screen w-screen flex flex-col overflow-hidden select-none font-sans ${activeTheme.glassBlur || ''}`}
-      style={{
-        backgroundColor: activeTheme.bg,
-        color: activeTheme.textPrimary,
-      }}
-    >
-      {/* Top App Bar Header */}
-      <header
-        className="h-14 shrink-0 flex items-center justify-between px-6 border-b cursor-grab active:cursor-grabbing z-20"
-        style={{
-          backgroundColor: activeTheme.surface,
-          borderColor: activeTheme.outlineVariant + '40',
-          WebkitAppRegion: 'drag',
-        } as React.CSSProperties}
+    <>
+      <AppShell
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        onToggleTheme={handleToggleTheme}
+        activeTheme={activeTheme}
       >
-        {/* Brand & Date Navigation */}
-        <div className="flex items-center gap-3" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <div className="flex items-center gap-2 mr-2">
-            <DaisyLogo size={24} />
-            <span
-              className="font-bold text-base tracking-tight"
-              style={{ color: activeTheme.primary }}
-            >
-              Daisy
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={handlePrevDay}
-              className="p-1.5 rounded-full hover:bg-surface-container-high transition-colors"
-              title="Previous Day"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleToday}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold hover:opacity-80 transition-opacity"
-              style={{
-                backgroundColor: activeTheme.accentSoft,
-                color: activeTheme.primary,
-              }}
-            >
-              Today
-            </button>
-            <button
-              onClick={handleNextDay}
-              className="p-1.5 rounded-full hover:bg-surface-container-high transition-colors"
-              title="Next Day"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <span className="font-semibold text-sm ml-1">{formattedDateTitle}</span>
-          </div>
-        </div>
-
-        {/* Action Controls & Window Controls */}
-        <div className="flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          <button
-            onClick={() => setShowCalendarPopover(true)}
-            className="p-2 rounded-full hover:bg-surface-container-high transition-colors flex items-center justify-center"
-            title="Open Calendar"
-          >
-            <CalendarIcon className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={() => setActiveTab(activeTab === 'settings' ? 'daily' : 'settings')}
-            className="p-2 rounded-full hover:bg-surface-container-high transition-colors flex items-center justify-center"
-            title="Appearance & Settings"
-          >
-            <Palette className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={() => setAddModalMode('intent')}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1 shadow-sm hover:opacity-90 transition-opacity"
-            style={{ backgroundColor: activeTheme.primary }}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add</span>
-          </button>
-
-          {/* Window Control Chrome */}
-          <div className="flex items-center gap-0.5 border-l pl-2 ml-1" style={{ borderColor: activeTheme.outlineVariant + '40' }}>
-            <button
-              onClick={() => window.daisyAPI?.minimizeMainWindow()}
-              className="p-1.5 rounded-lg hover:bg-surface-container-high transition-colors"
-              title="Minimize"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => window.daisyAPI?.maximizeMainWindow()}
-              className="p-1.5 rounded-lg hover:bg-surface-container-high transition-colors"
-              title="Maximize / Restore"
-            >
-              <Square className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => window.daisyAPI?.closeMainWindow()}
-              className="p-1.5 rounded-lg hover:bg-red-500 hover:text-white transition-colors"
-              title="Close"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Canvas Scroll Area */}
-      <main className="flex-1 overflow-y-auto px-8 py-6 pb-20 max-w-3xl w-full mx-auto space-y-6">
-        {activeTab === 'daily' && (
-          <>
-            {/* NEXT / NOW Section (Bento Grid Style) */}
-            <section className="space-y-2">
-              <h2
-                className="text-[10px] font-bold tracking-wider uppercase"
-                style={{ color: activeTheme.textMuted }}
-              >
-                {currentNextStatus.status === 'CURRENT' ? 'NOW' : 'NEXT'}
-              </h2>
-
-              <div
-                className="p-4 rounded-xl border relative overflow-hidden group shadow-sm transition-all"
-                style={{
-                  backgroundColor: activeTheme.surfaceContainer,
-                  borderColor: activeTheme.outlineVariant + '30',
-                }}
-              >
-                {/* Radial ambient glow */}
-                <div
-                  className="absolute -right-4 -top-4 w-28 h-28 rounded-full blur-xl pointer-events-none transition-all duration-500"
-                  style={{ backgroundColor: activeTheme.primary + '20' }}
-                />
-
-                {currentNextStatus.status !== 'NONE' && currentNextStatus.activeEvent ? (
-                  <div className="relative z-10 space-y-3">
-                    <div className="flex justify-between items-start">
-                      <div className="flex flex-col">
-                        <span className="font-bold text-base">
-                          {currentNextStatus.activeEvent.title}
-                        </span>
-                        <div className="flex items-center gap-1.5 mt-1 text-xs" style={{ color: activeTheme.textSecondary }}>
-                          <Clock className="w-3.5 h-3.5" style={{ color: activeTheme.tertiary }} />
-                          <span>{formatEventTimeString(currentNextStatus.activeEvent)}</span>
-                        </div>
-                      </div>
-
-                      <div
-                        className="px-2.5 py-1 rounded font-semibold text-xs flex items-center gap-1"
-                        style={{
-                          backgroundColor: activeTheme.tertiaryContainer,
-                          color: activeTheme.tertiary,
-                        }}
-                      >
-                        <Timer className="w-3.5 h-3.5" />
-                        <span>{currentNextStatus.timeLabel}</span>
-                      </div>
-                    </div>
-
-                    {currentNextStatus.activeEvent.url && (
-                      <button
-                        onClick={() => handleOpenContestUrl(currentNextStatus.activeEvent?.url)}
-                        className="w-full py-2 rounded-lg font-bold text-xs text-white shadow-sm flex items-center justify-center gap-1.5 hover:brightness-95 transition-all cursor-pointer"
-                        style={{ backgroundColor: activeTheme.primary }}
-                      >
-                        <span>[ Open Contest</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>]</span>
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="py-2 text-center relative z-10 space-y-1">
-                    <div className="font-semibold text-xs">No upcoming events 🌼</div>
-                    <div className="text-[11px]" style={{ color: activeTheme.textMuted }}>
-                      Your schedule is clear for today
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* TODAY'S PLAN Section */}
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2
-                  className="text-[10px] font-bold tracking-wider uppercase"
-                  style={{ color: activeTheme.textMuted }}
-                >
-                  TODAY'S PLAN
-                </h2>
-                <span className="text-[11px]" style={{ color: activeTheme.textMuted }}>
-                  {completedCount} / {tasks.length} complete
-                </span>
-              </div>
-
-              {/* Horizontal Progress Meter */}
-              <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: activeTheme.surfaceContainerHigh }}>
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${progressPercent}%`,
-                    backgroundColor: activeTheme.primary,
-                  }}
-                />
-              </div>
-
-              {/* Chronological Unified Feed */}
-              <div className="space-y-2 pt-1">
-                {/* Events in Today's Plan */}
-                {events.map((evt) => (
-                  <div
-                    key={evt.id}
-                    className="flex items-start gap-3 p-3.5 rounded-xl border relative overflow-hidden transition-all group"
-                    style={{
-                      backgroundColor: evt.category === 'Contest' ? activeTheme.surfaceContainer : activeTheme.surfaceContainerLowest,
-                      borderColor: activeTheme.outlineVariant + '40',
-                    }}
-                  >
-                    {/* Left category accent bar */}
-                    <div
-                      className="absolute left-0 top-0 bottom-0 w-1"
-                      style={{ backgroundColor: activeTheme.categoryColors[evt.category || 'Other'] || activeTheme.tertiary }}
-                    />
-
-                    {/* Time Chip */}
-                    <div className="mt-0.5 pl-1.5">
-                      <span
-                        className="text-[10px] font-bold px-2 py-1 rounded-md"
-                        style={{
-                          backgroundColor: activeTheme.surfaceContainer,
-                          color: activeTheme.textSecondary,
-                        }}
-                      >
-                        {evt.startTime || 'All-Day'}
-                      </span>
-                    </div>
-
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-xs leading-tight">{evt.title}</h3>
-                      <div className="flex items-center gap-1 mt-1 text-[11px]" style={{ color: activeTheme.textMuted }}>
-                        <span className="font-medium">{evt.category || 'Event'}</span>
-                        {evt.description && <span>· {evt.description}</span>}
-                      </div>
-
-                      {evt.url && (
-                        <button
-                          onClick={() => handleOpenContestUrl(evt.url)}
-                          className="inline-flex items-center gap-1 mt-2 text-xs font-semibold px-2.5 py-1 rounded-md hover:opacity-80 transition-opacity"
-                          style={{
-                            backgroundColor: activeTheme.accentSoft,
-                            color: activeTheme.primary,
-                          }}
-                        >
-                          <span>Open Contest</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-
-                    <button
-                      onClick={() => handleDeleteEvent(evt.id)}
-                      className="p-1 rounded-full text-on-surface-variant hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-
-                {/* Tasks in Today's Plan */}
-                {tasks.map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex items-center p-3 rounded-lg border border-transparent hover:border-outline-variant/30 transition-colors group cursor-pointer"
-                    style={{
-                      backgroundColor: activeTheme.surfaceContainerLowest,
-                      opacity: t.completed ? 0.6 : 1,
-                    }}
-                    onClick={() => handleToggleTask(t.id)}
-                  >
-                    {/* 20px Circular Checkbox */}
-                    <div
-                      className="w-5 h-5 rounded-full border-2 flex items-center justify-center mr-3 transition-colors shrink-0"
-                      style={{
-                        borderColor: t.completed ? activeTheme.primary : activeTheme.textMuted,
-                        backgroundColor: t.completed ? activeTheme.primary : 'transparent',
-                        color: activeTheme.onPrimary,
-                      }}
-                    >
-                      {t.completed && <Check className="w-3 h-3 stroke-[3]" />}
-                    </div>
-
-                    <span
-                      className={`text-xs flex-1 ${
-                        t.completed ? 'line-through' : 'font-medium'
-                      }`}
-                      style={{
-                        color: t.completed ? activeTheme.textMuted : activeTheme.textPrimary,
-                      }}
-                    >
-                      {t.title}
-                    </span>
-
-                    <div className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: activeTheme.tertiary }} />
-
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteTask(t.id);
-                      }}
-                      className="p-1 rounded-full opacity-0 group-hover:opacity-100 hover:text-red-500 transition-opacity"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-
-                {events.length === 0 && tasks.length === 0 && (
-                  <div
-                    className="p-8 rounded-xl border text-center text-xs space-y-1"
-                    style={{
-                      backgroundColor: activeTheme.surfaceContainer,
-                      borderColor: activeTheme.outlineVariant + '30',
-                      color: activeTheme.textMuted,
-                    }}
-                  >
-                    <div>No items scheduled for this date.</div>
-                    <div>Click + Add below to add a task or schedule an event!</div>
-                  </div>
-                )}
-              </div>
-            </section>
-          </>
+        {activeTab === 'today' && (
+          <DailyPlanningView
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            tasks={dateTasks}
+            events={dateEvents}
+            activeTemplate={activeTemplate}
+            onToggleTask={handleToggleTask}
+            onAddTask={handleAddTask}
+            onDeleteTask={handleDeleteTask}
+            onDeleteEvent={handleDeleteEvent}
+            onOpenAddModal={(mode) => setAddModalMode(mode)}
+            onEditEvent={(evt) => setEditingEvent(evt)}
+            activeTheme={activeTheme}
+          />
         )}
 
-        {/* Settings View */}
-        {activeTab === 'settings' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="font-bold text-lg">Settings</h1>
-                <p className="text-xs" style={{ color: activeTheme.textSecondary }}>
-                  Customize your workspace appearance.
-                </p>
-              </div>
-              <button
-                onClick={() => setActiveTab('daily')}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg border hover:opacity-80"
-                style={{ borderColor: activeTheme.outlineVariant }}
-              >
-                Back to Plan
-              </button>
-            </div>
-
-            {/* Theme Grid */}
-            <div className="grid grid-cols-2 gap-4">
-              {(Object.keys(THEMES) as ThemeId[]).map((tId) => {
-                const t = THEMES[tId];
-                const isSelected = settings?.theme === tId;
-                return (
-                  <button
-                    key={tId}
-                    onClick={() => handleSelectTheme(tId)}
-                    className={`flex flex-col gap-2.5 p-3.5 rounded-xl border text-left transition-all hover:scale-[1.01] cursor-pointer relative overflow-hidden ${
-                      isSelected ? 'border-2 shadow-sm' : ''
-                    }`}
-                    style={{
-                      backgroundColor: t.surface,
-                      borderColor: isSelected ? t.primary : t.outlineVariant + '60',
-                      color: t.textPrimary,
-                    }}
-                  >
-                    {isSelected && (
-                      <div className="absolute top-2.5 right-2.5 z-10" style={{ color: t.primary }}>
-                        <CheckCircle2 className="w-4 h-4" />
-                      </div>
-                    )}
-                    <div
-                      className="w-full h-20 rounded-lg p-2 flex flex-col justify-between border"
-                      style={{ backgroundColor: t.bg, borderColor: t.border }}
-                    >
-                      <div className="w-full h-5 rounded px-2 flex items-center" style={{ backgroundColor: t.surfaceContainer }}>
-                        <div className="w-12 h-1.5 rounded-full" style={{ backgroundColor: t.primary }} />
-                      </div>
-                      <div className="w-3/4 h-6 rounded shadow-sm border px-2 flex items-center" style={{ backgroundColor: t.surfaceContainerLowest, borderColor: t.border }}>
-                        <div className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: t.tertiary }} />
-                        <div className="w-16 h-1 rounded" style={{ backgroundColor: t.textMuted }} />
-                      </div>
-                    </div>
-                    <div>
-                      <div className="font-bold text-xs">{t.name}</div>
-                      <div className="text-[11px] leading-tight mt-0.5" style={{ color: t.textSecondary }}>
-                        {t.description}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Startup Configuration */}
-            <div
-              className="p-4 rounded-xl border flex items-center justify-between"
-              style={{
-                backgroundColor: activeTheme.surfaceContainer,
-                borderColor: activeTheme.outlineVariant + '40',
-              }}
-            >
-              <div className="space-y-0.5">
-                <div className="font-bold text-xs">Start Daisy with Windows</div>
-                <div className="text-[11px]" style={{ color: activeTheme.textSecondary }}>
-                  Launch the Daisy widget automatically when you sign in.
-                </div>
-              </div>
-              <button
-                onClick={handleToggleLaunchOnStartup}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
-                style={{
-                  backgroundColor: (settings?.launchOnStartup ?? true)
-                    ? activeTheme.primary
-                    : activeTheme.surfaceContainerHigh,
-                  color: (settings?.launchOnStartup ?? true)
-                    ? activeTheme.onPrimary
-                    : activeTheme.textMuted,
-                }}
-              >
-                {(settings?.launchOnStartup ?? true) ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" />
-                    <span>ON</span>
-                  </>
-                ) : (
-                  <span>OFF</span>
-                )}
-              </button>
-            </div>
-          </div>
+        {activeTab === 'tasks' && (
+          <TasksView
+            tasks={allTasks}
+            onToggleTask={handleToggleTask}
+            onAddTask={handleAddTask}
+            onDeleteTask={handleDeleteTask}
+            activeTheme={activeTheme}
+          />
         )}
-      </main>
 
-      {/* Bottom Action Bar */}
-      <nav
-        className="h-12 border-t fixed bottom-0 w-full z-30 flex justify-around items-center px-4"
-        style={{
-          backgroundColor: activeTheme.surfaceContainer,
-          borderColor: activeTheme.outlineVariant + '40',
-        }}
-      >
-        <button
-          onClick={() => setShowCalendarPopover(true)}
-          className="flex flex-col items-center justify-center hover:opacity-80 transition-all flex-1 h-full cursor-pointer"
-          style={{ color: activeTheme.textSecondary }}
-        >
-          <CalendarIcon className="w-4 h-4 mb-0.5" />
-          <span className="text-[10px] font-semibold">Calendar</span>
-        </button>
+        {activeTab === 'calendar' && (
+          <CalendarView
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            events={allEvents}
+            onDeleteEvent={handleDeleteEvent}
+            onOpenAddEventModal={() => setAddModalMode('event')}
+            onEditEvent={(evt) => setEditingEvent(evt)}
+            activeTheme={activeTheme}
+          />
+        )}
 
-        <button
-          onClick={() => setAddModalMode('task')}
-          className="flex flex-col items-center justify-center hover:opacity-80 transition-all flex-1 h-full cursor-pointer"
-          style={{ color: activeTheme.textSecondary }}
-        >
-          <CheckSquare className="w-4 h-4 mb-0.5" />
-          <span className="text-[10px] font-semibold">+ Task</span>
-        </button>
+        {activeTab === 'templates' && (
+          <TemplatesView
+            templates={templates}
+            activeTemplateId={settings?.activeTemplateId || 'tpl-default-daily'}
+            onSelectActiveTemplate={handleSelectActiveTemplate}
+            onSaveTemplate={handleSaveTemplate}
+            onResetTemplates={handleResetTemplates}
+            onRefreshData={loadData}
+            activeTheme={activeTheme}
+          />
+        )}
 
-        <button
-          onClick={() => setAddModalMode('event')}
-          className="flex flex-col items-center justify-center hover:opacity-80 transition-all flex-1 h-full cursor-pointer"
-          style={{ color: activeTheme.textSecondary }}
-        >
-          <Plus className="w-4 h-4 mb-0.5" />
-          <span className="text-[10px] font-semibold">+ Event</span>
-        </button>
-      </nav>
+        {activeTab === 'settings' && settings && (
+          <SettingsView
+            settings={settings}
+            onSaveSettings={handleSaveSettings}
+            activeTheme={activeTheme}
+            onRefreshData={loadData}
+          />
+        )}
+      </AppShell>
 
-      {/* Popovers & Modals */}
-      {showCalendarPopover && (
-        <CalendarPopover
-          selectedDate={selectedDate}
-          onSelectDate={(d) => setSelectedDate(d)}
-          onClose={() => setShowCalendarPopover(false)}
-          activeTheme={activeTheme}
-          events={events}
-          tasks={tasks}
-        />
-      )}
+      {/* Global Command Palette (Ctrl + Space) */}
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onNavigate={(dest) => setActiveTab(dest)}
+        onRefreshData={loadData}
+        activeTheme={activeTheme}
+      />
 
-      {addModalMode && (
+      {/* Add / Edit Item Modal */}
+      {(addModalMode || editingEvent) && (
         <AddEventModal
           selectedDate={selectedDate}
-          initialMode={addModalMode}
+          initialMode={addModalMode || 'event'}
+          initialEvent={editingEvent}
           onSaveEvent={handleSaveEvent}
-          onSaveTask={handleSaveTask}
-          onClose={() => setAddModalMode(null)}
+          onUpdateEvent={handleUpdateEvent}
+          onDeleteEvent={handleDeleteEvent}
+          onSaveTask={handleAddTask}
+          onClose={() => {
+            setAddModalMode(null);
+            setEditingEvent(null);
+          }}
           activeTheme={activeTheme}
         />
       )}
-    </div>
+    </>
   );
 };

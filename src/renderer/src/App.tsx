@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { WidgetView } from './components/Widget/WidgetView';
 import { MainAppView } from './components/MainApp/MainAppView';
+import { CommandPaletteWindowView } from './components/CommandPalette/CommandPaletteWindowView';
 
 export const App: React.FC = () => {
   const [route, setRoute] = useState<string>('widget');
@@ -18,6 +19,10 @@ export const App: React.FC = () => {
 
   if (route === 'main') {
     return <MainAppView />;
+  }
+
+  if (route === 'command' || route === 'command-palette') {
+    return <CommandPaletteWindowView />;
   }
 
   return <WidgetView />;

@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 @layer utilities {
   .drag-region {
     -webkit-app-region: drag;
@@ -9,12 +13,37 @@
   .no-drag {
     -webkit-app-region: no-drag;
   }
+  
+  /* Neo-Brutalist Shadow & Border Utilities */
+  .neo-shadow-dark {
+    box-shadow: 4px 4px 0px 0px rgba(255, 255, 255, 1);
+  }
+  .neo-shadow-dark-hover:hover {
+    box-shadow: 6px 6px 0px 0px rgba(255, 255, 255, 1);
+    transform: translate(-1px, -1px);
+  }
+  .neo-shadow-dark-active:active {
+    box-shadow: 0px 0px 0px 0px rgba(255, 255, 255, 1);
+    transform: translate(3px, 3px);
+  }
+
+  .neo-shadow-light {
+    box-shadow: 4px 4px 0px 0px rgba(0, 0, 0, 1);
+  }
+  .neo-shadow-light-hover:hover {
+    box-shadow: 6px 6px 0px 0px rgba(0, 0, 0, 1);
+    transform: translate(-1px, -1px);
+  }
+  .neo-shadow-light-active:active {
+    box-shadow: 0px 0px 0px 0px rgba(0, 0, 0, 1);
+    transform: translate(3px, 3px);
+  }
 }
 
 /* Custom scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -22,23 +51,15 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(200, 200, 200, 0.2);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(200, 200, 200, 0.4);
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.light ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-}
-
-/* Base styles for frameless transparent windows */
+/* Base styles */
 html, body, #root {
   height: 100%;
   width: 100%;
@@ -46,5 +67,50 @@ html, body, #root {
   padding: 0;
   overflow: hidden;
   user-select: none;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
 }
+
+/* Slide Up Animation */
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.15s ease-out forwards;
+}
+
+@keyframes zoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-zoom-in {
+  animation: zoomIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+

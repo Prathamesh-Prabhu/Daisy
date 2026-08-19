@@ -1,6 +1,6 @@
 export type Priority = 'low' | 'medium' | 'high';
 export type WidgetSize = 'compact' | 'standard' | 'large';
-export type ThemeId = 'daisy' | 'light' | 'dark' | 'glass' | 'focus' | 'midnight';
+export type ThemeId = 'light' | 'dark';
 export type EventCategory = 'Contest' | 'Study' | 'College' | 'Reminder' | 'Personal' | 'Other';
 
 export interface Task {
@@ -11,6 +11,8 @@ export interface Task {
   completed: boolean;
   priority: Priority;
   position: number;
+  isTemplateTask?: boolean; // Generated from Daily Template recurring task
+  templateTaskId?: string;  // ID of the template task for cross-day sync
   createdAt: string;
   updatedAt: string;
 }
@@ -28,19 +30,50 @@ export interface CalendarEvent {
   url?: string; // Contest link or event URL
   notes?: string;
   colorId?: string;
+  // Event Reminder Configuration (Per-Event)
+  reminderEnabled?: boolean;
+  reminderLeadTime?: number; // minutes before start for first reminder (e.g. 1, 5, 10, 15, 30, 60)
+  reminderRepeatCount?: number; // number of alerts (e.g. 1, 2, 3, 5)
   createdAt: string;
   updatedAt: string;
 }
+
+export interface TemplateTask {
+  id: string;
+  title: string;
+  priority?: Priority;
+  position: number;
+}
+
+export interface DailyTemplate {
+  id: string;
+  name: string;
+  description?: string;
+  isDefault: boolean;
+  tasks: TemplateTask[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SoundProfile = 'chime' | 'drop' | 'zap';
 
 export interface AppSettings {
   theme: ThemeId;
   widgetSize: WidgetSize;
   widgetPosition: { x: number; y: number } | null;
   alwaysOnTop: boolean;
-  launchOnStartup: boolean;
+  launchOnStartup?: boolean;
   showCompletedTasks: boolean;
   widgetOpacity: number;
   syncIntervalMinutes: number;
+  // Global Reminder & Notification Settings
+  notificationsEnabled: boolean;
+  soundEnabled: boolean;
+  soundProfile: SoundProfile;
+  reminderIntervalMinutes: number; // Global interval between repeated reminders (e.g. 1, 2, 3, 5, 10, 15, 30)
+  defaultReminderLeadTime: number; // Default lead time for new events (minutes)
+  defaultReminderRepeatCount: number; // Default repeat count for new events
+  activeTemplateId: string;
 }
 
 export interface WindowBounds {
@@ -50,9 +83,18 @@ export interface WindowBounds {
   height: number;
 }
 
+export interface NotificationPayload {
+  eventId: string;
+  title: string;
+  timeStr: string;
+  soundProfile?: SoundProfile;
+  soundEnabled?: boolean;
+}
+
 export interface DaisyAPI {
   // Tasks
   getTasks: (date: string) => Promise<Task[]>;
+  getAllTasks: () => Promise<Task[]>;
   addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Task>;
   toggleTask: (id: string) => Promise<Task | null>;
   deleteTask: (id: string) => Promise<boolean>;
@@ -60,22 +102,36 @@ export interface DaisyAPI {
   
   // Local Calendar Events
   getCalendarEvents: (date: string) => Promise<CalendarEvent[]>;
+  getAllCalendarEvents: () => Promise<CalendarEvent[]>;
   addCalendarEvent: (event: Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CalendarEvent>;
   updateCalendarEvent: (id: string, updates: Partial<CalendarEvent>) => Promise<CalendarEvent | null>;
   deleteCalendarEvent: (id: string) => Promise<boolean>;
   
+  // Templates (Recurring Daily Tasks)
+  getTemplates: () => Promise<DailyTemplate[]>;
+  saveTemplate: (template: DailyTemplate) => Promise<DailyTemplate>;
+  deleteTemplate: (id: string) => Promise<boolean>;
+  resetTemplatesToDefault: () => Promise<DailyTemplate[]>;
+
   // Settings & Window
   getSettings: () => Promise<AppSettings>;
   saveSettings: (settings: Partial<AppSettings>) => Promise<AppSettings>;
   setWidgetSize: (size: WidgetSize) => Promise<void>;
   setAlwaysOnTop: (flag: boolean) => Promise<void>;
-  openMainWindow: () => Promise<void>;
+  openMainWindow: (tab?: string) => Promise<void>;
   closeWidget: () => Promise<void>;
   minimizeMainWindow: () => Promise<void>;
   maximizeMainWindow: () => Promise<void>;
   closeMainWindow: () => Promise<void>;
   openExternalUrl: (url: string) => Promise<boolean>;
+  playNotificationSound: (profile?: SoundProfile) => Promise<void>;
+  triggerCommandPalette: () => Promise<void>;
+  closeCommandPalette: () => Promise<void>;
   onStateUpdate: (callback: () => void) => () => void;
+  onNotificationTriggered?: (callback: (payload: NotificationPayload) => void) => () => void;
+  onOpenCommandPalette?: (callback: () => void) => () => void;
+  onFocusCommandInput?: (callback: () => void) => () => void;
+  onNavigateTab?: (callback: (tab: string) => void) => () => void;
 }
 
 declare global {

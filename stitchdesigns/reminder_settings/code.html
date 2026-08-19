@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Daisy - Reminders &amp; Notifications</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Epilogue:wght@700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-secondary-container": "#725f00",
+                        "error": "#ffb4ab",
+                        "background": "#131313",
+                        "outline-variant": "#484555",
+                        "secondary-container": "#ffdb3c",
+                        "on-error-container": "#ffdad6",
+                        "inverse-on-surface": "#313030",
+                        "on-surface-variant": "#c9c4d8",
+                        "inverse-primary": "#5d3fe0",
+                        "on-primary-fixed-variant": "#441cc8",
+                        "surface-variant": "#353534",
+                        "on-tertiary-fixed-variant": "#004f53",
+                        "tertiary-fixed-dim": "#00dce7",
+                        "outline": "#928ea1",
+                        "surface-container-high": "#2a2a2a",
+                        "on-primary": "#2e009c",
+                        "primary": "#c9bfff",
+                        "on-error": "#690005",
+                        "inverse-surface": "#e5e2e1",
+                        "on-primary-fixed": "#1a0063",
+                        "on-surface": "#e5e2e1",
+                        "secondary": "#fff9ef",
+                        "primary-container": "#917eff",
+                        "surface-container-lowest": "#0e0e0e",
+                        "tertiary": "#00dce7",
+                        "on-background": "#e5e2e1",
+                        "tertiary-fixed": "#70f6ff",
+                        "surface-container-highest": "#353534",
+                        "error-container": "#93000a",
+                        "on-tertiary-container": "#002f32",
+                        "on-tertiary": "#00373a",
+                        "primary-fixed": "#e5deff",
+                        "on-secondary-fixed": "#221b00",
+                        "on-primary-container": "#28008a",
+                        "surface-container": "#201f1f",
+                        "secondary-fixed": "#ffe16d",
+                        "on-tertiary-fixed": "#002022",
+                        "on-secondary-fixed-variant": "#544600",
+                        "surface": "#131313",
+                        "surface-tint": "#c9bfff",
+                        "surface-bright": "#3a3939",
+                        "surface-container-low": "#1c1b1b",
+                        "surface-dim": "#131313",
+                        "primary-fixed-dim": "#c9bfff",
+                        "tertiary-container": "#00a0a9",
+                        "secondary-fixed-dim": "#e9c400",
+                        "on-secondary": "#3a3000"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "margin-desktop": "32px",
+                        "bento-gap": "12px",
+                        "margin-mobile": "16px",
+                        "gutter": "16px",
+                        "unit": "4px"
+                    },
+                    "fontFamily": {
+                        "title-md": ["Plus Jakarta Sans"],
+                        "body-base": ["Plus Jakarta Sans"],
+                        "label-caps": ["Plus Jakarta Sans"],
+                        "headline-lg-mobile": ["Epilogue"],
+                        "display-lg": ["Epilogue"],
+                        "headline-lg": ["Epilogue"]
+                    },
+                    "fontSize": {
+                        "title-md": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+                        "body-base": ["15px", { "lineHeight": "22px", "fontWeight": "500" }],
+                        "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.1em", "fontWeight": "800" }],
+                        "headline-lg-mobile": ["28px", { "lineHeight": "36px", "fontWeight": "700" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.04em", "fontWeight": "800" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .neo-brutalist-border {
+            border: 2px solid white;
+        }
+        @media (min-width: 768px) {
+            .neo-brutalist-border {
+                border: 3px solid white;
+            }
+        }
+        .neo-brutalist-shadow {
+            box-shadow: 4px 4px 0px 0px white;
+        }
+        .neo-brutalist-shadow:hover {
+            box-shadow: 6px 6px 0px 0px white;
+            transform: scale(1.02);
+        }
+        .neo-brutalist-shadow:active {
+            box-shadow: 0px 0px 0px 0px white;
+            transform: translate(4px, 4px);
+        }
+        
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: white;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #917eff; /* primary-container */
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 0;
+            background: #917eff;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 2px 2px 0px 0px white;
+        }
+        
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 12px;
+            cursor: pointer;
+            background: #1c1b1b;
+            border: 2px solid white;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex flex-col md:flex-row">
+<!-- Mobile Nav (TopAppBar) -->
+<header class="md:hidden flex justify-between items-center w-full px-margin-mobile py-4 bg-background border-b-2 border-white fixed docked full-width top-0 z-50">
+<button class="flex items-center text-on-surface hover:text-primary-container">
+<span class="material-symbols-outlined" data-icon="menu">menu</span>
+</button>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile font-extrabold text-primary tracking-tighter">Daisy</h1>
+<div class="w-8 h-8 rounded-full bg-surface-variant flex items-center justify-center overflow-hidden neo-brutalist-border">
+<img alt="User profile avatar" class="w-full h-full object-cover" data-alt="A stylized 3D avatar of a digital character with vibrant purple hair and futuristic glasses, set against a dark background, reflecting a neo-brutalist aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCPF_u7Nt1APWWAY272T7blWawXZPIVoU1lgwdjWo8CyzX1Z5Bn9dAZ8QHl10ZVjlFKOF9HD0XyaCZJnQBBPEVyhPczmO9TpryTk4gT7Ez4ZPGpmAGX3QRZipAgVVDEr8vnywIFf2SiDa8gki8Tjya2bsXTBh_wze-nJ5JFjVcMuTa7L7GZFknPUyUb8i3_uR7eVvoqY9YdKKd2miT5BGgLYHB5vrEFsArMwwXoAATMqMmQQWLzHFs7"/>
+</div>
+</header>
+<!-- Desktop Nav (NavigationDrawer) -->
+<nav class="hidden md:flex h-full w-72 border-r-2 border-white shadow-[4px_0px_0px_0px_rgba(255,255,255,1)] fixed inset-y-0 left-0 z-50 flex-col p-6 bg-surface">
+<div class="flex items-center gap-4 mb-12">
+<div class="w-12 h-12 rounded-full overflow-hidden border-2 border-white">
+<img alt="User profile" class="w-full h-full object-cover" data-alt="A stylized 3D avatar of a digital character with vibrant purple hair and futuristic glasses, set against a dark background, reflecting a neo-brutalist aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCFW4mEYvk2kSCGSKKW_ircxOVPq-6D-ORii_OkLzcndJRtmDE-o1eTO5q-aS1aQSvik0HS7HWtmF7LXiTx43G_XhHbGZoDNNoeJXe0TjefoL6x9ZbrL-L6pabNuaK7o0f9-nLt0zyCmM3LQN5ljczq3nnj3AbBA4mGZ8_cBeKyMusimOAZBNlPh44v2dGunXdmbRTRD3F2pEIvyANWatRMjYrLqR0Dri9F2XAWWe_-OJ8TbCpsMeB6"/>
+</div>
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Daisy Garden</h2>
+<p class="font-body-base text-body-base text-on-surface-variant">Productivity Bloom</p>
+</div>
+</div>
+<div class="font-headline-lg text-headline-lg text-primary mb-8">Daisy</div>
+<ul class="flex flex-col gap-4 flex-1">
+<li><a class="text-on-surface flex items-center gap-4 p-3 hover:bg-surface-variant hover:translate-x-1 transition-all" href="#"><span class="material-symbols-outlined" data-icon="today">today</span><span class="font-body-base text-body-base">Daily Template</span></a></li>
+<li><a class="text-on-surface flex items-center gap-4 p-3 hover:bg-surface-variant hover:translate-x-1 transition-all" href="#"><span class="material-symbols-outlined" data-icon="dashboard_customize">dashboard_customize</span><span class="font-body-base text-body-base">Templates</span></a></li>
+<li><a class="text-on-surface flex items-center gap-4 p-3 hover:bg-surface-variant hover:translate-x-1 transition-all" href="#"><span class="material-symbols-outlined" data-icon="palette">palette</span><span class="font-body-base text-body-base">Theme</span></a></li>
+<li><a class="text-on-surface flex items-center gap-4 p-3 hover:bg-surface-variant hover:translate-x-1 transition-all" href="#"><span class="material-symbols-outlined" data-icon="calendar_month">calendar_month</span><span class="font-body-base text-body-base">Calendar</span></a></li>
+<li><a class="text-on-surface flex items-center gap-4 p-3 hover:bg-surface-variant hover:translate-x-1 transition-all" href="#"><span class="material-symbols-outlined" data-icon="archive">archive</span><span class="font-body-base text-body-base">Archive</span></a></li>
+</ul>
+</nav>
+<!-- Main Content Canvas -->
+<main class="flex-1 mt-[72px] md:mt-0 md:ml-72 p-margin-mobile md:p-margin-desktop pb-[80px] md:pb-margin-desktop">
+<div class="max-w-5xl mx-auto">
+<header class="mb-8">
+<h2 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-background">Reminder Settings</h2>
+<p class="font-body-base text-body-base text-on-surface-variant mt-2">Configure how Daisy gets your attention.</p>
+</header>
+<!-- Bento Grid Layout -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-bento-gap">
+<!-- Master Toggle Card -->
+<div class="md:col-span-12 bg-surface-container-high p-6 flex justify-between items-center neo-brutalist-border neo-brutalist-shadow transition-all relative overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+<div>
+<h3 class="font-title-md text-title-md">Enable Notifications</h3>
+<p class="font-body-base text-body-base text-on-surface-variant">Master switch for all alerts.</p>
+</div>
+<div class="relative inline-block w-16 mr-2 align-middle select-none transition duration-200 ease-in">
+<input checked="" class="toggle-checkbox absolute block w-8 h-8 rounded-none border-2 border-white bg-background appearance-none cursor-pointer transition-all duration-300 ease-in-out z-10" id="master-toggle" name="toggle" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-8 bg-surface-variant border-2 border-white cursor-pointer transition-all duration-300 ease-in-out" for="master-toggle"></label>
+</div>
+</div>
+<!-- Interval Reminder Section -->
+<div class="md:col-span-7 bg-surface p-6 neo-brutalist-border flex flex-col gap-6 relative">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-secondary-container"></div>
+<h3 class="font-title-md text-title-md border-b-2 border-white pb-2">Interval Alerts</h3>
+<div>
+<div class="flex justify-between items-center mb-2">
+<label class="font-label-caps text-label-caps text-on-surface">NUMBER OF ALERTS</label>
+<span class="font-body-base text-body-base font-bold bg-secondary-container text-on-secondary-container px-2 py-1 border-2 border-white">3 Times</span>
+</div>
+<input class="w-full appearance-none bg-transparent" max="10" min="1" type="range" value="3"/>
+</div>
+<div>
+<div class="flex justify-between items-center mb-2">
+<label class="font-label-caps text-label-caps text-on-surface">TIME INTERVAL</label>
+<span class="font-body-base text-body-base font-bold bg-primary text-on-primary px-2 py-1 border-2 border-white">5 Mins</span>
+</div>
+<input class="w-full appearance-none bg-transparent" max="60" min="1" type="range" value="5"/>
+</div>
+</div>
+<!-- Sound Selection Grid -->
+<div class="md:col-span-5 bg-surface p-6 neo-brutalist-border flex flex-col relative">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-tertiary"></div>
+<h3 class="font-title-md text-title-md border-b-2 border-white pb-2 mb-4">Sound Profile</h3>
+<div class="flex flex-col gap-3">
+<div class="flex items-center justify-between p-3 border-2 border-white bg-primary-container text-on-primary-container cursor-pointer hover:translate-x-1 transition-transform">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="graphic_eq">graphic_eq</span>
+<span class="font-body-base text-body-base font-bold">Digital Chime</span>
+</div>
+<div class="w-16 h-4 flex items-center justify-center overflow-hidden">
+<!-- Simple visual waveform representation using CSS -->
+<div class="flex items-end gap-1 h-full w-full">
+<div class="w-1 bg-white h-[40%]"></div>
+<div class="w-1 bg-white h-[80%]"></div>
+<div class="w-1 bg-white h-[100%]"></div>
+<div class="w-1 bg-white h-[60%]"></div>
+<div class="w-1 bg-white h-[90%]"></div>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between p-3 border-2 border-white bg-surface-variant hover:bg-surface-bright cursor-pointer hover:translate-x-1 transition-transform">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="water_drop">water_drop</span>
+<span class="font-body-base text-body-base">Liquid Drop</span>
+</div>
+</div>
+<div class="flex items-center justify-between p-3 border-2 border-white bg-surface-variant hover:bg-surface-bright cursor-pointer hover:translate-x-1 transition-transform">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined" data-icon="bolt">bolt</span>
+<span class="font-body-base text-body-base">Electric Zap</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Save Action -->
+<div class="md:col-span-12 flex justify-end mt-4">
+<button class="bg-primary text-on-primary font-title-md text-title-md px-8 py-3 neo-brutalist-border neo-brutalist-shadow transition-all">
+                        Save Preferences
+                    </button>
+</div>
+</div>
+</div>
+</main>
+<!-- Mobile BottomNavBar -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-40 flex justify-around items-center px-4 py-3 pb-safe bg-surface border-t-2 border-white shadow-[0px_-4px_0px_0px_rgba(255,255,255,1)]">
+<a class="text-on-surface-variant p-2 hover:scale-110 transition-transform" href="#"><span class="material-symbols-outlined" data-icon="search">search</span></a>
+<a class="text-on-surface-variant p-2 hover:scale-110 transition-transform" href="#"><span class="material-symbols-outlined" data-icon="add_box">add_box</span></a>
+<a class="text-on-surface-variant p-2 hover:scale-110 transition-transform" href="#"><span class="material-symbols-outlined" data-icon="notifications">notifications</span></a>
+<a class="bg-secondary-container text-on-secondary-container border-2 border-white p-2 rounded-full shadow-[2px_2px_0px_0px_rgba(255,255,255,1)]" href="#"><span class="material-symbols-outlined" data-icon="settings">settings</span></a>
+</nav>
+</body></html>

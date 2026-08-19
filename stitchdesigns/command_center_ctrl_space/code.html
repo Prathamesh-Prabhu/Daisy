@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Daisy - Command Center</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@700;800&amp;family=Plus+Jakarta+Sans:wght@500;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-secondary-container": "#725f00",
+                        "error": "#ffb4ab",
+                        "background": "#131313",
+                        "outline-variant": "#484555",
+                        "secondary-container": "#ffdb3c",
+                        "on-error-container": "#ffdad6",
+                        "inverse-on-surface": "#313030",
+                        "on-surface-variant": "#c9c4d8",
+                        "inverse-primary": "#5d3fe0",
+                        "on-primary-fixed-variant": "#441cc8",
+                        "surface-variant": "#353534",
+                        "on-tertiary-fixed-variant": "#004f53",
+                        "tertiary-fixed-dim": "#00dce7",
+                        "outline": "#928ea1",
+                        "surface-container-high": "#2a2a2a",
+                        "on-primary": "#2e009c",
+                        "primary": "#c9bfff",
+                        "on-error": "#690005",
+                        "inverse-surface": "#e5e2e1",
+                        "on-primary-fixed": "#1a0063",
+                        "on-surface": "#e5e2e1",
+                        "secondary": "#fff9ef",
+                        "primary-container": "#917eff",
+                        "surface-container-lowest": "#0e0e0e",
+                        "tertiary": "#00dce7",
+                        "on-background": "#e5e2e1",
+                        "tertiary-fixed": "#70f6ff",
+                        "surface-container-highest": "#353534",
+                        "error-container": "#93000a",
+                        "on-tertiary-container": "#002f32",
+                        "on-tertiary": "#00373a",
+                        "primary-fixed": "#e5deff",
+                        "on-secondary-fixed": "#221b00",
+                        "on-primary-container": "#28008a",
+                        "surface-container": "#201f1f",
+                        "secondary-fixed": "#ffe16d",
+                        "on-tertiary-fixed": "#002022",
+                        "on-secondary-fixed-variant": "#544600",
+                        "surface": "#131313",
+                        "surface-tint": "#c9bfff",
+                        "surface-bright": "#3a3939",
+                        "surface-container-low": "#1c1b1b",
+                        "surface-dim": "#131313",
+                        "primary-fixed-dim": "#c9bfff",
+                        "tertiary-container": "#00a0a9",
+                        "secondary-fixed-dim": "#e9c400",
+                        "on-secondary": "#3a3000"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "margin-desktop": "32px",
+                        "bento-gap": "12px",
+                        "margin-mobile": "16px",
+                        "gutter": "16px",
+                        "unit": "4px"
+                    },
+                    "fontFamily": {
+                        "title-md": ["Plus Jakarta Sans"],
+                        "body-base": ["Plus Jakarta Sans"],
+                        "label-caps": ["Plus Jakarta Sans"],
+                        "headline-lg-mobile": ["Epilogue"],
+                        "display-lg": ["Epilogue"],
+                        "headline-lg": ["Epilogue"]
+                    },
+                    "fontSize": {
+                        "title-md": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+                        "body-base": ["15px", { "lineHeight": "22px", "fontWeight": "500" }],
+                        "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.1em", "fontWeight": "800" }],
+                        "headline-lg-mobile": ["28px", { "lineHeight": "36px", "fontWeight": "700" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.04em", "fontWeight": "800" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .neo-shadow {
+            box-shadow: 4px 4px 0px 0px rgba(255,255,255,1);
+        }
+        .neo-shadow-hover:hover {
+            box-shadow: 6px 6px 0px 0px rgba(255,255,255,1);
+            transform: scale(1.02);
+        }
+        .neo-shadow-active:active {
+            box-shadow: 0px 0px 0px 0px rgba(255,255,255,1);
+            transform: translate(4px, 4px);
+        }
+        
+        .dark .neo-shadow {
+            box-shadow: 4px 4px 0px 0px rgba(255,255,255,1);
+        }
+        .dark .neo-shadow-hover:hover {
+            box-shadow: 6px 6px 0px 0px rgba(255,255,255,1);
+        }
+        
+        /* Mobile adjustment for shadows since dark theme usually means black shadows on light, white on dark.
+           Given requirements say pure black or white depending on theme, and html is dark mode. */
+           
+        /* Overlay animation */
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .slide-up {
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface h-screen w-screen overflow-hidden flex flex-col font-body-base antialiased">
+<!-- Blurred Background Context -->
+<div class="absolute inset-0 z-0 bg-[url('placeholder')] bg-cover bg-center blur-sm opacity-50" data-alt="A sophisticated digital workspace featuring a vibrant, neo-brutalist bento grid layout displayed on a high-end monitor. The screen glows intensely with electric purple and daisy yellow accents against a deep, pure black background. Soft ambient lighting spills onto a modern desk surface, conveying a sense of focused, creative energy typical of a modern Gen Z power user environment."></div>
+<!-- Main Application Canvas (Background Content) -->
+<div class="relative z-10 w-full h-full flex flex-col p-margin-desktop md:px-[64px]">
+<header class="w-full flex justify-between items-center py-4 border-b-2 border-white mb-8">
+<h1 class="font-headline-lg text-headline-lg font-extrabold text-primary tracking-tighter">Daisy</h1>
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-on-surface text-3xl">notifications</span>
+<div class="w-10 h-10 rounded-full border-2 border-white bg-primary-container"></div>
+</div>
+</header>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-bento-gap flex-grow opacity-30 pointer-events-none">
+<!-- Dummy Bento Cards for background context -->
+<div class="md:col-span-8 bg-surface-container-high border-3 border-white rounded-xl p-6 relative neo-shadow flex flex-col justify-center items-center">
+<div class="absolute left-0 top-0 bottom-0 w-2 bg-primary rounded-l-xl border-r-2 border-white"></div>
+<h2 class="font-title-md text-title-md mb-4">Today's Focus</h2>
+<div class="w-full h-12 border-2 border-white mb-2 bg-surface"></div>
+<div class="w-full h-12 border-2 border-white bg-surface"></div>
+</div>
+<div class="md:col-span-4 bg-secondary border-3 border-white rounded-xl p-6 relative neo-shadow text-black">
+<div class="absolute left-0 top-0 bottom-0 w-2 bg-secondary-container rounded-l-xl border-r-2 border-white"></div>
+<h2 class="font-title-md text-title-md mb-4 text-black">Energy Level</h2>
+</div>
+</div>
+</div>
+<!-- Command Center Overlay (Bottom Sheet) -->
+<div class="fixed inset-0 z-50 flex items-end justify-center bg-background/80 backdrop-blur-md pb-safe">
+<!-- Overlay Click Area to dismiss (visual only for this mockup) -->
+<div class="absolute inset-0 cursor-pointer"></div>
+<!-- Bottom Sheet Container -->
+<div class="relative w-full max-w-3xl bg-surface border-t-3 border-l-3 border-r-3 border-white rounded-t-3xl shadow-[0px_-8px_0px_0px_rgba(255,255,255,1)] slide-up flex flex-col p-6 md:p-8">
+<!-- Handle -->
+<div class="w-16 h-2 bg-white rounded-full mx-auto mb-8"></div>
+<!-- Input Area -->
+<div class="w-full relative mb-6">
+<input autofocus="" class="w-full bg-surface-container-lowest text-on-surface font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg border-2 border-white rounded-xl py-6 px-6 focus:outline-none focus:border-primary focus:ring-0 transition-colors neo-shadow block" placeholder="Type a command..." type="text" value="add task for tomorrow named dbms assignment"/>
+<!-- Glowing effect for focus simulation -->
+<div class="absolute -inset-1 bg-primary/20 blur-lg -z-10 rounded-xl pointer-events-none"></div>
+</div>
+<!-- Feedback Chip -->
+<div class="flex items-center mb-8">
+<div class="inline-flex items-center gap-2 bg-primary-container/20 text-primary border-2 border-primary rounded-full px-4 py-2 font-label-caps text-label-caps">
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+<span>Scheduling: Tomorrow</span>
+</div>
+</div>
+<!-- Keyboard-style Toolbar -->
+<div class="w-full bg-surface-container-high border-2 border-white rounded-xl p-2 flex justify-between items-center shadow-[4px_4px_0px_0px_rgba(255,255,255,1)]">
+<!-- Action Icons Left -->
+<div class="flex gap-2">
+<button class="w-12 h-12 bg-surface border-2 border-white rounded-lg flex items-center justify-center text-on-surface hover:bg-primary-container hover:text-on-primary-container transition-colors shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] active:translate-y-0.5 active:translate-x-0.5 active:shadow-none">
+<span class="material-symbols-outlined">schedule</span>
+</button>
+<button class="w-12 h-12 bg-surface border-2 border-white rounded-lg flex items-center justify-center text-on-surface hover:bg-secondary-container hover:text-on-secondary-container transition-colors shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] active:translate-y-0.5 active:translate-x-0.5 active:shadow-none">
+<span class="material-symbols-outlined">label</span>
+</button>
+<button class="w-12 h-12 bg-surface border-2 border-white rounded-lg flex items-center justify-center text-on-surface hover:bg-tertiary-container hover:text-on-tertiary-container transition-colors shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] active:translate-y-0.5 active:translate-x-0.5 active:shadow-none">
+<span class="material-symbols-outlined">person</span>
+</button>
+</div>
+<!-- Action Button Right -->
+<button class="bg-primary text-on-primary border-2 border-white font-title-md text-title-md px-6 py-2 rounded-lg shadow-[2px_2px_0px_0px_rgba(255,255,255,1)] hover:bg-primary-container transition-colors active:translate-y-0.5 active:translate-x-0.5 active:shadow-none flex items-center gap-2">
+<span>Enter</span>
+<span class="material-symbols-outlined text-sm">keyboard_return</span>
+</button>
+</div>
+</div>
+</div>
+</body></html>

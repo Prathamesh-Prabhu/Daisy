@@ -1,10 +1,12 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, globalShortcut } from 'electron';
 import path from 'path';
 import { LocalDatabase } from './database';
 import { LocalCalendarService } from './services/calendarService';
+import { ReminderScheduler } from './services/reminderScheduler';
 import { createWidgetWindow, updateWidgetSize } from './windows/widgetWindow';
 import { createMainWindow } from './windows/mainWindow';
-import { AppSettings, WidgetSize } from '../shared/types';
+import { createCommandWindow } from './windows/commandWindow';
+import { AppSettings, WidgetSize, DailyTemplate, SoundProfile } from '../shared/types';
 
 // Set application user model ID for proper Windows taskbar grouping & icon display
 app.setAppUserModelId('com.prathamesh.daisy');
@@ -17,8 +19,10 @@ if (!gotSingleInstanceLock) {
 
 let widgetWin: BrowserWindow | null = null;
 let mainWin: BrowserWindow | null = null;
+let commandWin: BrowserWindow | null = null;
 let db: LocalDatabase;
 let calendarService: LocalCalendarService;
+let reminderScheduler: ReminderScheduler;
 let moveDebounceTimer: NodeJS.Timeout | null = null;
 
 const isDev = process.env.VITE_DEV_SERVER_URL !== undefined || !app.isPackaged;
@@ -31,16 +35,17 @@ function getRendererUrl(hashRoute = ''): string {
   return `file://${indexPath}#${hashRoute}`;
 }
 
-export function applyAutoLaunch(enable: boolean) {
-  try {
-    app.setLoginItemSettings({
-      openAtLogin: enable,
-      openAsHidden: true, // starts in background with widget only
-      path: process.execPath,
-      args: ['--autostart'],
-    });
-  } catch (err) {
-    console.error('Failed to configure login item settings:', err);
+export function setupAutoLaunch() {
+  if (app.isPackaged) {
+    try {
+      app.setLoginItemSettings({
+        openAtLogin: true,
+        path: process.execPath,
+        args: ['--autostart'],
+      });
+    } catch (err) {
+      console.error('Failed to configure Windows login item settings:', err);
+    }
   }
 }
 
@@ -50,6 +55,69 @@ function broadcastStateUpdate() {
   }
   if (mainWin && !mainWin.isDestroyed()) {
     mainWin.webContents.send('daisy:state-updated');
+  }
+  if (commandWin && !commandWin.isDestroyed()) {
+    commandWin.webContents.send('daisy:state-updated');
+  }
+  if (reminderScheduler) {
+    reminderScheduler.refresh();
+  }
+}
+
+function focusAppWindow() {
+  if (mainWin && !mainWin.isDestroyed()) {
+    if (mainWin.isMinimized()) mainWin.restore();
+    mainWin.show();
+    mainWin.focus();
+  } else if (widgetWin && !widgetWin.isDestroyed()) {
+    widgetWin.show();
+    widgetWin.focus();
+  } else {
+    openMainWindowInternal();
+  }
+}
+
+function openMainWindowInternal(tab?: string): BrowserWindow {
+  if (mainWin && !mainWin.isDestroyed()) {
+    if (mainWin.isMinimized()) mainWin.restore();
+    mainWin.show();
+    mainWin.focus();
+    if (tab) {
+      mainWin.webContents.send('daisy:navigate-tab', tab);
+    }
+    return mainWin;
+  }
+  mainWin = createMainWindow();
+  mainWin.loadURL(getRendererUrl('main'));
+  mainWin.once('ready-to-show', () => {
+    if (tab && mainWin && !mainWin.isDestroyed()) {
+      mainWin.webContents.send('daisy:navigate-tab', tab);
+    }
+  });
+  mainWin.on('closed', () => {
+    mainWin = null;
+  });
+  return mainWin;
+}
+
+function toggleCommandPaletteGlobal() {
+  if (!commandWin || commandWin.isDestroyed()) {
+    commandWin = createCommandWindow();
+    commandWin.loadURL(getRendererUrl('command'));
+  }
+
+  if (commandWin.isVisible()) {
+    commandWin.hide();
+  } else {
+    commandWin.show();
+    commandWin.focus();
+    commandWin.webContents.send('daisy:focus-input');
+  }
+}
+
+function closeCommandPaletteInternal() {
+  if (commandWin && !commandWin.isDestroyed() && commandWin.isVisible()) {
+    commandWin.hide();
   }
 }
 
@@ -64,6 +132,10 @@ function registerIpcHandlers() {
   // Tasks IPC
   ipcMain.handle('tasks:get', (_evt, date: string) => {
     return db.getTasks(date);
+  });
+
+  ipcMain.handle('tasks:get-all', () => {
+    return db.getAllTasks();
   });
 
   ipcMain.handle('tasks:add', (_evt, taskData) => {
@@ -95,6 +167,10 @@ function registerIpcHandlers() {
     return calendarService.getEventsForDate(date);
   });
 
+  ipcMain.handle('calendar:get-all-events', () => {
+    return calendarService.getAllEvents();
+  });
+
   ipcMain.handle('calendar:add-event', (_evt, eventData) => {
     const created = calendarService.addEvent(eventData);
     broadcastStateUpdate();
@@ -113,6 +189,29 @@ function registerIpcHandlers() {
     return deleted;
   });
 
+  // Templates IPC
+  ipcMain.handle('templates:get', () => {
+    return db.getTemplates();
+  });
+
+  ipcMain.handle('templates:save', (_evt, template: DailyTemplate) => {
+    const saved = db.saveTemplate(template);
+    broadcastStateUpdate();
+    return saved;
+  });
+
+  ipcMain.handle('templates:delete', (_evt, id: string) => {
+    const deleted = db.deleteTemplate(id);
+    broadcastStateUpdate();
+    return deleted;
+  });
+
+  ipcMain.handle('templates:reset-default', () => {
+    const templates = db.resetTemplatesToDefault();
+    broadcastStateUpdate();
+    return templates;
+  });
+
   // Settings IPC
   ipcMain.handle('settings:get', () => {
     return db.getSettings();
@@ -128,11 +227,33 @@ function registerIpcHandlers() {
         updateWidgetSize(widgetWin, updates.widgetSize);
       }
     }
-    if (updates.launchOnStartup !== undefined) {
-      applyAutoLaunch(updates.launchOnStartup);
-    }
     broadcastStateUpdate();
     return updated;
+  });
+
+  // Notification Sound & Test IPC
+  ipcMain.handle('sound:play', (_evt, profile?: SoundProfile) => {
+    const settings = db.getSettings();
+    const soundProfile = profile || settings.soundProfile;
+    const windows = [mainWin, widgetWin, commandWin];
+    for (const win of windows) {
+      if (win && !win.isDestroyed()) {
+        win.webContents.send('daisy:play-sound', soundProfile);
+      }
+    }
+  });
+
+  ipcMain.handle('reminders:trigger-test', () => {
+    reminderScheduler.triggerTestReminder();
+  });
+
+  // Command Palette IPC
+  ipcMain.handle('command:open-palette', () => {
+    toggleCommandPaletteGlobal();
+  });
+
+  ipcMain.handle('command:close-palette', () => {
+    closeCommandPaletteInternal();
   });
 
   // Window IPC
@@ -153,18 +274,8 @@ function registerIpcHandlers() {
     broadcastStateUpdate();
   });
 
-  ipcMain.handle('window:open-main', () => {
-    if (mainWin && !mainWin.isDestroyed()) {
-      if (mainWin.isMinimized()) mainWin.restore();
-      mainWin.show();
-      mainWin.focus();
-    } else {
-      mainWin = createMainWindow();
-      mainWin.loadURL(getRendererUrl('main'));
-      mainWin.on('closed', () => {
-        mainWin = null;
-      });
-    }
+  ipcMain.handle('window:open-main', (_evt, tab?: string) => {
+    openMainWindowInternal(tab);
   });
 
   ipcMain.handle('window:minimize-main', () => {
@@ -206,31 +317,46 @@ function registerIpcHandlers() {
 }
 
 app.on('second-instance', () => {
-  // Focus main window if open, otherwise bring widget to front
-  if (mainWin && !mainWin.isDestroyed()) {
-    if (mainWin.isMinimized()) mainWin.restore();
-    mainWin.show();
-    mainWin.focus();
-  } else if (widgetWin && !widgetWin.isDestroyed()) {
-    widgetWin.show();
-    widgetWin.focus();
-  }
+  focusAppWindow();
 });
 
 app.whenReady().then(() => {
   db = new LocalDatabase();
   calendarService = new LocalCalendarService(db);
 
+  reminderScheduler = new ReminderScheduler(
+    db,
+    () => [mainWin, widgetWin],
+    () => focusAppWindow()
+  );
+  reminderScheduler.start();
+
   registerIpcHandlers();
+
+  // Always ensure Daisy is registered to launch automatically with Windows
+  setupAutoLaunch();
+
+  // Register Global Keyboard Shortcut: Ctrl + Space
+  try {
+    const registered = globalShortcut.register('CommandOrControl+Space', () => {
+      toggleCommandPaletteGlobal();
+    });
+    if (!registered) {
+      console.warn('Failed to register global CommandOrControl+Space shortcut');
+    }
+  } catch (err) {
+    console.error('Error registering global shortcut:', err);
+  }
 
   const settings = db.getSettings();
 
-  // Apply Windows auto-launch configuration
-  applyAutoLaunch(settings.launchOnStartup ?? true);
-
-  // At launch/startup, only the glanceable Desktop Widget is shown
+  // 1. Show the desktop widget at startup
   widgetWin = createWidgetWindow(settings);
   widgetWin.loadURL(getRendererUrl('widget'));
+
+  // 2. Pre-create the Command Palette window in background for zero-latency popping
+  commandWin = createCommandWindow();
+  commandWin.loadURL(getRendererUrl('command'));
 
   // Track and persist widget position on move with debouncing
   widgetWin.on('move', () => {
@@ -252,6 +378,13 @@ app.whenReady().then(() => {
   widgetWin.on('closed', () => {
     widgetWin = null;
   });
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  if (reminderScheduler) {
+    reminderScheduler.stop();
+  }
 });
 
 app.on('before-quit', () => {
