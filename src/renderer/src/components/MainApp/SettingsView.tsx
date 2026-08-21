@@ -11,11 +11,13 @@ import {
   RotateCcw,
   Sun,
   Moon,
+  Sparkles,
   VolumeX,
   Play,
   Clock,
   Repeat,
 } from 'lucide-react';
+import { DaisyLogo } from '../Common/DaisyLogo';
 
 interface SettingsViewProps {
   settings: AppSettings | null;
@@ -42,7 +44,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   useEffect(() => {
     if (settings) {
-      setTheme(settings.theme);
+      setTheme(settings.theme || 'dark');
       setNotificationsEnabled(settings.notificationsEnabled ?? true);
       setSoundEnabled(settings.soundEnabled ?? true);
       setSoundProfile(settings.soundProfile || 'chime');
@@ -58,10 +60,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onRefreshData();
   };
 
-  const handlePreviewSound = (profile: SoundProfile) => {
-    audioService.playSound(profile);
-  };
-
   const handleSave = async () => {
     await onSaveSettings({
       theme,
@@ -73,12 +71,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       defaultReminderRepeatCount: repeatCount,
     });
     setIsSavedToast(true);
-    setTimeout(() => setIsSavedToast(false), 2000);
+    setTimeout(() => setIsSavedToast(false), 3000);
     onRefreshData();
   };
 
+  const handlePreviewSound = (profile: SoundProfile) => {
+    audioService.playSound(profile);
+  };
+
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-6 pb-16 font-sans max-w-4xl">
       {/* 1. Header with Save Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -132,19 +134,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* 2. Appearance: Clean Instant Light / Dark Switcher */}
+      {/* 2. Appearance: Exactly 3 Themes (Light, Dark, Metallic Glass) */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Palette className="w-4 h-4" style={{ color: activeTheme.primary }} />
           <h2 className="font-headline font-bold text-base">Appearance</h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Light Theme Card */}
           <button
             type="button"
             onClick={() => handleInstantThemeSwitch('light')}
-            className={`p-5 rounded-2xl border-2 text-left flex flex-col justify-between gap-3 transition-all cursor-pointer ${
+            className={`p-4 rounded-2xl border-2 text-left flex flex-col justify-between gap-3 transition-all cursor-pointer ${
               activeTheme.id === 'light' ? 'scale-[1.02]' : 'hover:scale-[1.01]'
             }`}
             style={{
@@ -157,16 +159,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sun className="w-5 h-5 text-amber-500" />
-                <span className="font-headline font-bold text-base">Light Mode</span>
+                <span className="font-headline font-bold text-sm">Light</span>
               </div>
               {activeTheme.id === 'light' && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border-2 border-black bg-[#ffdb3c] text-black">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold border-2 border-black bg-[#ffd600] text-black">
                   ACTIVE
                 </span>
               )}
             </div>
             <p className="text-xs font-semibold text-neutral-600">
-              High-contrast crisp paper aesthetic with punchy yellow accents and clean neo-brutalist borders.
+              High-contrast crisp paper aesthetic with punchy yellow accents and clean black borders.
             </p>
           </button>
 
@@ -174,29 +176,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => handleInstantThemeSwitch('dark')}
-            className={`p-5 rounded-2xl border-2 text-left flex flex-col justify-between gap-3 transition-all cursor-pointer ${
+            className={`p-4 rounded-2xl border-2 text-left flex flex-col justify-between gap-3 transition-all cursor-pointer ${
               activeTheme.id === 'dark' ? 'scale-[1.02]' : 'hover:scale-[1.01]'
             }`}
             style={{
               backgroundColor: '#131313',
-              borderColor: '#c9bfff',
+              borderColor: '#ffffff',
               color: '#F9FAFB',
-              boxShadow: activeTheme.id === 'dark' ? '4px 4px 0px 0px #c9bfff' : 'none',
+              boxShadow: activeTheme.id === 'dark' ? '4px 4px 0px 0px #ffffff' : 'none',
             }}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Moon className="w-5 h-5 text-purple-300" />
-                <span className="font-headline font-bold text-base">Dark Mode</span>
+                <span className="font-headline font-bold text-sm">Dark</span>
               </div>
               {activeTheme.id === 'dark' && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border-2 border-[#c9bfff] bg-[#c9bfff] text-black">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold border-2 border-[#ffffff] bg-[#c9bfff] text-black">
                   ACTIVE
                 </span>
               )}
             </div>
             <p className="text-xs font-semibold text-neutral-400">
-              Sleek deep slate background with vibrant lavender highlights and sharp white outlines.
+              Deep obsidian background with electric purple highlights and sharp white outlines.
+            </p>
+          </button>
+
+          {/* Metallic Professional Glass Card */}
+          <button
+            type="button"
+            onClick={() => handleInstantThemeSwitch('metallic')}
+            className={`p-4 rounded-2xl border-2 text-left flex flex-col justify-between gap-3 transition-all cursor-pointer ${
+              activeTheme.id === 'metallic' ? 'scale-[1.02]' : 'hover:scale-[1.01]'
+            }`}
+            style={{
+              backgroundColor: '#161d2b',
+              borderColor: '#475569',
+              color: '#F8FAFC',
+              boxShadow: activeTheme.id === 'metallic' ? '4px 4px 0px 0px #f59e0b' : 'none',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-400" />
+                <span className="font-headline font-bold text-sm">Metallic Glass</span>
+              </div>
+              {activeTheme.id === 'metallic' && (
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold border-2 border-[#f59e0b] bg-[#f59e0b] text-black">
+                  ACTIVE
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-semibold text-slate-400">
+              Smoked titanium canvas with frosted glass panels, subtle chrome borders, and golden accents.
             </p>
           </button>
         </div>
@@ -383,9 +415,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       setSoundProfile(p.id as SoundProfile);
                       handlePreviewSound(p.id as SoundProfile);
                     }}
-                    className={`flex items-center justify-between p-3 rounded-xl border-2 transition-all cursor-pointer ${
-                      isSelected ? 'scale-[1.01]' : 'hover:bg-surface-container-high'
-                    }`}
+                    className={`flex items-center justify-between p-3 rounded-xl border-2 transition-all cursor-pointer ${isSelected ? 'scale-[1.01]' : 'hover:bg-surface-container-high'
+                      }`}
                     style={{
                       backgroundColor: isSelected ? activeTheme.primaryContainer : activeTheme.surfaceContainerLowest,
                       color: isSelected ? activeTheme.onPrimaryContainer : activeTheme.textPrimary,
@@ -417,6 +448,93 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 );
               })}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Desktop Companion Widget & Compact Mode */}
+      <section
+        className="p-5 md:p-6 rounded-2xl border-2 space-y-5"
+        style={{
+          backgroundColor: activeTheme.surfaceContainerHigh,
+          borderColor: activeTheme.border,
+          boxShadow: activeTheme.isDark ? '4px 4px 0px 0px #ffffff' : '4px 4px 0px 0px #000000',
+        }}
+      >
+        <div className="flex items-center justify-between pb-3 border-b-2" style={{ borderColor: activeTheme.outlineVariant + '40' }}>
+          <div className="flex items-center gap-2">
+            <DaisyLogo size={20} />
+            <h2 className="font-headline font-bold text-base">Desktop Companion Widget</h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => window.daisyAPI?.showWidget?.()}
+            className="px-3.5 py-1.5 rounded-xl border-2 font-bold text-xs flex items-center gap-1.5 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            style={{
+              backgroundColor: activeTheme.primary,
+              color: activeTheme.onPrimary,
+              borderColor: activeTheme.border,
+            }}
+          >
+            <span>Show Widget</span>
+            <span>🌼</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div
+            className="p-4 rounded-xl border-2 space-y-2 flex flex-col justify-between"
+            style={{
+              backgroundColor: activeTheme.surfaceContainer,
+              borderColor: activeTheme.border,
+            }}
+          >
+            <div>
+              <h3 className="font-headline font-bold text-xs">Full Widget Mode</h3>
+              <p className="text-[11px] font-medium mt-1" style={{ color: activeTheme.textSecondary }}>
+                Expanded view showing schedule, tasks, day navigation, and quick add buttons.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.daisyAPI?.showWidget?.()}
+              className="w-full py-2 rounded-lg border-2 font-bold text-xs flex items-center justify-center gap-1.5 hover:scale-[1.01] active:scale-95 transition-all cursor-pointer mt-2"
+              style={{
+                backgroundColor: activeTheme.surfaceContainerLowest,
+                borderColor: activeTheme.border,
+              }}
+            >
+              <span>Restore Full Widget</span>
+            </button>
+          </div>
+
+          <div
+            className="p-4 rounded-xl border-2 space-y-2 flex flex-col justify-between"
+            style={{
+              backgroundColor: activeTheme.surfaceContainer,
+              borderColor: activeTheme.border,
+            }}
+          >
+            <div>
+              <h3 className="font-headline font-bold text-xs">Compact Daisy Mode</h3>
+              <p className="text-[11px] font-medium mt-1" style={{ color: activeTheme.textSecondary }}>
+                Reduces to a tiny 48×48 floating Daisy logo button. Click to expand anytime.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.daisyAPI?.setWidgetCompact?.(true)}
+              className="w-full py-2 rounded-lg border-2 font-bold text-xs flex items-center justify-center gap-1.5 hover:scale-[1.01] active:scale-95 transition-all cursor-pointer mt-2"
+              style={{
+                backgroundColor: activeTheme.secondaryContainer,
+                color: activeTheme.onSecondaryContainer,
+                borderColor: activeTheme.border,
+              }}
+            >
+              <span>Switch to Compact Daisy</span>
+              <span>🌼</span>
+            </button>
           </div>
         </div>
       </section>

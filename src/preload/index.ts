@@ -28,6 +28,12 @@ contextBridge.exposeInMainWorld('daisyAPI', {
   saveSettings: (updates: Partial<AppSettings>) => ipcRenderer.invoke('settings:save', updates),
   setWidgetSize: (size: WidgetSize) => ipcRenderer.invoke('widget:set-size', size),
   setAlwaysOnTop: (flag: boolean) => ipcRenderer.invoke('widget:set-always-on-top', flag),
+  setWidgetCompact: (isCompact: boolean) => ipcRenderer.invoke('widget:set-compact', isCompact),
+  toggleWidgetCompact: () => ipcRenderer.invoke('widget:toggle-compact'),
+  showWidget: () => ipcRenderer.invoke('widget:show'),
+  getWidgetMode: () => ipcRenderer.invoke('widget:get-mode'),
+  moveWidgetBy: (dx: number, dy: number) => ipcRenderer.invoke('widget:move-by', dx, dy),
+  setWidgetPosition: (x: number, y: number) => ipcRenderer.invoke('widget:set-position', x, y),
   openMainWindow: (tab?: string) => ipcRenderer.invoke('window:open-main', tab),
   closeWidget: () => ipcRenderer.invoke('widget:close'),
   minimizeMainWindow: () => ipcRenderer.invoke('window:minimize-main'),
@@ -46,6 +52,13 @@ contextBridge.exposeInMainWorld('daisyAPI', {
     ipcRenderer.on('daisy:state-updated', subscription);
     return () => {
       ipcRenderer.removeListener('daisy:state-updated', subscription);
+    };
+  },
+  onWidgetModeChanged: (callback: (mode: 'full' | 'compact') => void) => {
+    const subscription = (_evt: any, mode: 'full' | 'compact') => callback(mode);
+    ipcRenderer.on('daisy:widget-mode-changed', subscription);
+    return () => {
+      ipcRenderer.removeListener('daisy:widget-mode-changed', subscription);
     };
   },
   onNotificationTriggered: (callback: (payload: NotificationPayload) => void) => {

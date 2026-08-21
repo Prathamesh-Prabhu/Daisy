@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "npx tsx tests/localCalendar.test.ts && npx tsx tests/calendarUtils.test.ts && npx tsx tests/commandParser.test.ts && npx tsx tests/templateEngine.test.ts && npx tsx tests/reminderScheduler.test.ts",
+    "test": "npx tsx tests/localCalendar.test.ts && npx tsx tests/calendarUtils.test.ts && npx tsx tests/commandParser.test.ts && npx tsx tests/templateEngine.test.ts && npx tsx tests/reminderScheduler.test.ts && npx tsx tests/widgetLifecycle.test.ts",
     "lint": "tsc --noEmit",
     "dist": "npm run build && electron-builder --win"
   },

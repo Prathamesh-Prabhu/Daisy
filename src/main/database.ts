@@ -28,6 +28,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   widgetSize: 'standard',
   widgetPosition: null,
+  widgetMode: 'full',
+  savedFullBounds: null,
   alwaysOnTop: false,
   launchOnStartup: true,
   showCompletedTasks: true,
@@ -302,7 +304,7 @@ export class LocalDatabase {
   public saveTemplate(template: DailyTemplate): DailyTemplate {
     const now = new Date().toISOString();
     const existingIndex = this.data.templates.findIndex((t) => t.id === template.id);
-    
+
     // Track previous template tasks to detect deleted ones
     const previousTasks = existingIndex >= 0 ? this.data.templates[existingIndex].tasks : [];
 

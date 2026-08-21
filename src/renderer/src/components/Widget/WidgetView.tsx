@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Task, CalendarEvent, AppSettings, WidgetSize, NotificationPayload } from '../../../../shared/types';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Task, CalendarEvent, AppSettings, NotificationPayload } from '../../../../shared/types';
 import {
   getCurrentAndNextEvent,
   filterActiveAndUpcomingEvents,
@@ -16,17 +16,17 @@ import {
   Check,
   Plus,
   Maximize2,
-  MoreVertical,
+  Minimize2,
   Calendar as CalendarIcon,
   Clock,
   Pin,
   ExternalLink,
   Timer,
-  CheckSquare,
   ChevronLeft,
   ChevronRight,
   RotateCcw,
   X,
+  MoreVertical,
 } from 'lucide-react';
 
 export const WidgetView: React.FC = () => {
@@ -37,10 +37,28 @@ export const WidgetView: React.FC = () => {
   const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [isCompact, setIsCompact] = useState<boolean>(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showCalendarPopover, setShowCalendarPopover] = useState(false);
   const [showQuickAddTask, setShowQuickAddTask] = useState(false);
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
+
+  // Drag tracking state for compact mode
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    isDown: boolean;
+    moved: boolean;
+  }>({
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    isDown: false,
+    moved: false,
+  });
 
   const activeTheme: ThemeTokens = useMemo(() => getTheme(settings?.theme), [settings?.theme]);
 
@@ -62,7 +80,7 @@ export const WidgetView: React.FC = () => {
     const weekday = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
     const month = dateObj.toLocaleDateString('en-US', { month: 'short' });
     const day = dateObj.getDate();
-    return isSelectedToday ? `Today — ${month} ${day}` : `${weekday}, ${month} ${day}`;
+    return isSelectedToday ? `Today, ${month} ${day}` : `${weekday}, ${month} ${day}`;
   }, [selectedDate, isSelectedToday]);
 
   const loadData = useCallback(async () => {
@@ -80,6 +98,9 @@ export const WidgetView: React.FC = () => {
         setEvents(fetchedEvents || []);
         setAllEvents(fetchedAllEvents || []);
         setSettings(fetchedSettings);
+        if (fetchedSettings?.widgetMode) {
+          setIsCompact(fetchedSettings.widgetMode === 'compact');
+        }
       }
     } catch (err) {
       console.error('Failed to fetch widget data:', err);
@@ -95,6 +116,16 @@ export const WidgetView: React.FC = () => {
       return cleanup;
     }
   }, [loadData]);
+
+  // Listen for mode changes from main process
+  useEffect(() => {
+    if (window.daisyAPI?.onWidgetModeChanged) {
+      const cleanup = window.daisyAPI.onWidgetModeChanged((mode) => {
+        setIsCompact(mode === 'compact');
+      });
+      return cleanup;
+    }
+  }, []);
 
   useEffect(() => {
     if (window.daisyAPI?.onNotificationTriggered) {
@@ -119,6 +150,22 @@ export const WidgetView: React.FC = () => {
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
+
+  // Mode Switch Handlers
+  const handleEnterCompact = async () => {
+    setShowMenu(false);
+    setIsCompact(true);
+    if (window.daisyAPI?.setWidgetCompact) {
+      await window.daisyAPI.setWidgetCompact(true);
+    }
+  };
+
+  const handleRestoreFull = async () => {
+    setIsCompact(false);
+    if (window.daisyAPI?.setWidgetCompact) {
+      await window.daisyAPI.setWidgetCompact(false);
+    }
+  };
 
   // Day Navigation Handlers
   const handlePrevDay = () => {
@@ -175,14 +222,6 @@ export const WidgetView: React.FC = () => {
     }
   };
 
-  const handleSetSize = async (size: WidgetSize) => {
-    setSettings((prev) => (prev ? { ...prev, widgetSize: size } : null));
-    if (window.daisyAPI?.setWidgetSize) {
-      await window.daisyAPI.setWidgetSize(size);
-    }
-    setShowMenu(false);
-  };
-
   const handleToggleAlwaysOnTop = async () => {
     if (window.daisyAPI && settings) {
       const newFlag = !settings.alwaysOnTop;
@@ -192,7 +231,51 @@ export const WidgetView: React.FC = () => {
     setShowMenu(false);
   };
 
-  // Real-time dynamic NOW / NEXT status and active event filtering based on 1-second system clock
+  // Compact Mode Pointer / Drag Handling
+  const handlePointerDown = (e: React.PointerEvent) => {
+    dragRef.current = {
+      startX: e.screenX,
+      startY: e.screenY,
+      lastX: e.screenX,
+      lastY: e.screenY,
+      isDown: true,
+      moved: false,
+    };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!dragRef.current.isDown) return;
+    const dist = Math.hypot(e.screenX - dragRef.current.startX, e.screenY - dragRef.current.startY);
+    if (dist > 3) {
+      dragRef.current.moved = true;
+      const dx = e.screenX - dragRef.current.lastX;
+      const dy = e.screenY - dragRef.current.lastY;
+      dragRef.current.lastX = e.screenX;
+      dragRef.current.lastY = e.screenY;
+      if (dx !== 0 || dy !== 0) {
+        window.daisyAPI?.moveWidgetBy?.(dx, dy);
+      }
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (!dragRef.current.isDown) return;
+    const moved = dragRef.current.moved;
+    dragRef.current.isDown = false;
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {}
+
+    // If mouse was not dragged, restore full widget
+    if (!moved) {
+      handleRestoreFull();
+    }
+  };
+
+  // Real-time dynamic NOW / NEXT status
   const currentNextStatus = useMemo(() => {
     return getCurrentAndNextEvent(events, currentTime, selectedDate);
   }, [events, currentTime, selectedDate]);
@@ -207,35 +290,67 @@ export const WidgetView: React.FC = () => {
     [tasks, completedCount]
   );
 
+  // ----------------------------------------------------
+  // COMPACT DAISY MODE VIEW (48x48 / 52x52)
+  // ----------------------------------------------------
+  if (isCompact) {
+    return (
+      <div
+        className="w-full h-full flex items-center justify-center select-none overflow-hidden bg-transparent p-0 m-0"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        title="Daisy — Click to expand full widget, drag to move"
+        style={{ cursor: 'pointer', WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+      >
+        <div
+          className="w-11 h-11 rounded-full border-2 flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95 shadow-md select-none"
+          style={{
+            backgroundColor: activeTheme.surface,
+            borderColor: activeTheme.border,
+            boxShadow: activeTheme.isDark
+              ? '2px 2px 0px 0px #ffffff'
+              : '2px 2px 0px 0px #000000',
+          }}
+        >
+          <DaisyLogo size={24} />
+        </div>
+      </div>
+    );
+  }
+
+  // ----------------------------------------------------
+  // FULL WIDGET VIEW (User-Resizable with Mouse)
+  // ----------------------------------------------------
   return (
     <div
-      className="w-full h-full flex flex-col justify-between overflow-hidden select-none border-2 box-border transition-colors duration-150 relative font-sans"
+      className="w-full h-full flex flex-col justify-between overflow-hidden select-none border-2 box-border transition-colors duration-150 relative font-sans rounded-2xl"
       style={{
         backgroundColor: activeTheme.surface,
         borderColor: activeTheme.border,
         color: activeTheme.textPrimary,
       }}
     >
-      {/* 1. Draggable Header Container */}
+      {/* 1. Draggable Header Container (Non-colliding responsive layout) */}
       <header
-        className="px-3 py-2 flex items-center justify-between border-b-2 cursor-grab active:cursor-grabbing shrink-0 z-20"
+        className="px-3 py-2 flex items-center justify-between border-b-2 cursor-grab active:cursor-grabbing shrink-0 z-20 gap-1.5"
         style={{
           backgroundColor: activeTheme.surface,
           borderColor: activeTheme.border,
           WebkitAppRegion: 'drag',
         } as React.CSSProperties}
       >
-        {/* Left Side: Brand Logo & Name */}
-        <div className="flex items-center gap-1.5 min-w-0 select-none">
+        {/* Left Side: Brand Logo & Name (Fixed / No Clipping / Never Overlaps) */}
+        <div className="flex items-center gap-1.5 shrink-0 select-none min-w-fit">
           <DaisyLogo size={18} />
-          <span className="font-headline font-bold text-xs tracking-tight" style={{ color: activeTheme.primary }}>
+          <span className="font-headline font-extrabold text-xs tracking-tight shrink-0" style={{ color: activeTheme.primary }}>
             Daisy
           </span>
         </div>
 
-        {/* Center: Day Navigation */}
+        {/* Center: Clean Day Navigation (Responsive flex-1, never overflows) */}
         <div
-          className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[11px] font-bold select-none"
+          className="flex items-center gap-0.5 px-1 py-0.5 rounded-lg border text-[10px] font-bold select-none min-w-0 max-w-[140px] flex-1 justify-between mx-1"
           style={{
             backgroundColor: activeTheme.surfaceContainerHigh,
             borderColor: activeTheme.border,
@@ -244,19 +359,19 @@ export const WidgetView: React.FC = () => {
         >
           <button
             onClick={handlePrevDay}
-            className="p-0.5 rounded hover:bg-surface-container hover:scale-110 active:scale-95 transition-all cursor-pointer"
+            className="p-0.5 rounded hover:bg-surface-container active:scale-95 transition-all cursor-pointer shrink-0"
             title="Previous Day"
           >
             <ChevronLeft className="w-3 h-3" />
           </button>
 
-          <span className="px-1 text-[10px] font-extrabold truncate max-w-[100px]">
+          <span className="px-1 font-extrabold truncate text-center min-w-0 flex-1">
             {formattedDate}
           </span>
 
           <button
             onClick={handleNextDay}
-            className="p-0.5 rounded hover:bg-surface-container hover:scale-110 active:scale-95 transition-all cursor-pointer"
+            className="p-0.5 rounded hover:bg-surface-container active:scale-95 transition-all cursor-pointer shrink-0"
             title="Next Day"
           >
             <ChevronRight className="w-3 h-3" />
@@ -265,7 +380,7 @@ export const WidgetView: React.FC = () => {
           {!isSelectedToday && (
             <button
               onClick={handleJumpToToday}
-              className="ml-0.5 p-0.5 rounded hover:bg-surface-container hover:scale-110 active:scale-95 text-[9px] cursor-pointer"
+              className="p-0.5 rounded hover:bg-surface-container active:scale-95 text-[9px] cursor-pointer shrink-0"
               title="Return to Today"
               style={{ color: activeTheme.primary }}
             >
@@ -274,11 +389,22 @@ export const WidgetView: React.FC = () => {
           )}
         </div>
 
-        {/* Right Side: Window & Menu Controls */}
+        {/* Right Side: Window Action Controls (No Cross button) */}
         <div
-          className="flex items-center gap-1 select-none"
+          className="flex items-center gap-1 shrink-0 select-none"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         >
+          {/* Compact / Minimize to Daisy button */}
+          <button
+            onClick={handleEnterCompact}
+            className="p-1 rounded-lg hover:bg-surface-container hover:scale-110 active:scale-95 transition-all cursor-pointer"
+            style={{ color: activeTheme.textSecondary }}
+            title="Minimize to Compact Daisy"
+          >
+            <Minimize2 className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Open Main Workspace */}
           <button
             onClick={() => handleOpenMain()}
             className="p-1 rounded-lg hover:bg-surface-container hover:scale-110 active:scale-95 transition-all cursor-pointer"
@@ -288,18 +414,19 @@ export const WidgetView: React.FC = () => {
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
 
+          {/* Quick Options Menu */}
           <button
             onClick={() => setShowMenu((prev) => !prev)}
             className="p-1 rounded-lg hover:bg-surface-container hover:scale-110 active:scale-95 transition-all cursor-pointer"
             style={{ color: activeTheme.textSecondary }}
-            title="Widget Options"
+            title="Options"
           >
             <MoreVertical className="w-3.5 h-3.5" />
           </button>
         </div>
       </header>
 
-      {/* 2. Scrollable Body Content (Flexible layout) */}
+      {/* 2. Scrollable Body Content (Fluid Responsive Layout) */}
       <main className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-3.5">
         {/* SCHEDULE Section */}
         <section className="space-y-2">
@@ -333,7 +460,7 @@ export const WidgetView: React.FC = () => {
             {isSelectedToday && currentNextStatus.activeEvent ? (
               <div className="space-y-2 relative z-10 animate-fade-in">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-0.5 min-w-0">
+                  <div className="space-y-0.5 min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span
                         className={`w-2 h-2 rounded-full ${currentNextStatus.status === 'CURRENT' ? 'animate-pulse' : ''}`}
@@ -448,69 +575,85 @@ export const WidgetView: React.FC = () => {
                       borderColor: activeTheme.border,
                     }}
                   >
-                    {evt.startTime || 'All Day'}
+                    {evt.category || 'Event'}
                   </span>
-                  <span className="font-semibold text-xs flex-1 truncate">{evt.title}</span>
-                  {evt.url && (
-                    <button
-                      onClick={() => handleOpenContestUrl(evt.url)}
-                      className="p-1 rounded hover:opacity-80 cursor-pointer"
-                      title="Open link"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                    </button>
-                  )}
+                  <span className="font-semibold truncate flex-1">{evt.title}</span>
+                  <span className="text-[10px] font-mono shrink-0" style={{ color: activeTheme.textSecondary }}>
+                    {formatEventTimeString(evt)}
+                  </span>
                 </div>
               ))}
             </div>
           )}
 
-          {/* Task List */}
+          {/* Tasks List */}
           <div className="space-y-1.5">
-            {tasks.length === 0 && visibleEvents.length === 0 ? (
+            {tasks.length === 0 ? (
               <div
-                className="p-3.5 rounded-xl border-2 text-center text-xs"
+                className="py-4 text-center rounded-2xl border-2 text-xs"
                 style={{
-                  backgroundColor: activeTheme.surfaceContainer,
+                  backgroundColor: activeTheme.surfaceContainerLowest,
                   borderColor: activeTheme.border,
                   color: activeTheme.textMuted,
                 }}
               >
-                No tasks for today
+                No tasks planned for {isSelectedToday ? 'today' : formattedDate}
               </div>
             ) : (
-              tasks.map((t) => (
+              tasks.map((task) => (
                 <div
-                  key={t.id}
-                  onClick={() => handleToggleTask(t.id)}
-                  className="flex items-center p-2.5 rounded-xl border-2 transition-all hover:translate-x-0.5 cursor-pointer"
+                  key={task.id}
+                  onClick={() => handleToggleTask(task.id)}
+                  className={`flex items-center gap-2.5 p-2 rounded-xl border-2 transition-all cursor-pointer ${
+                    task.completed ? 'opacity-50' : 'hover:scale-[1.01]'
+                  }`}
                   style={{
-                    backgroundColor: activeTheme.surfaceContainerLowest,
+                    backgroundColor: task.completed
+                      ? activeTheme.surfaceContainerLowest
+                      : activeTheme.surfaceContainerHigh,
                     borderColor: activeTheme.border,
-                    opacity: t.completed ? 0.6 : 1,
                   }}
                 >
-                  <div
-                    className="w-4 h-4 rounded-full border-2 flex items-center justify-center mr-2.5 shrink-0"
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleTask(task.id);
+                    }}
+                    className="w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors"
                     style={{
+                      backgroundColor: task.completed ? activeTheme.primary : 'transparent',
                       borderColor: activeTheme.border,
-                      backgroundColor: t.completed ? activeTheme.primary : 'transparent',
-                      color: activeTheme.onPrimary,
                     }}
                   >
-                    {t.completed && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                  </div>
+                    {task.completed && (
+                      <Check className="w-3 h-3 stroke-[3]" style={{ color: activeTheme.onPrimary }} />
+                    )}
+                  </button>
 
                   <span
-                    className={`text-xs flex-1 truncate font-semibold ${
-                      t.completed ? 'line-through' : ''
+                    className={`text-xs font-semibold truncate flex-1 ${
+                      task.completed ? 'line-through' : ''
                     }`}
                     style={{
-                      color: t.completed ? activeTheme.textMuted : activeTheme.textPrimary,
+                      color: task.completed ? activeTheme.textMuted : activeTheme.textPrimary,
                     }}
                   >
-                    {t.title}
+                    {task.title}
                   </span>
+
+                  {task.priority === 'high' && !task.completed && (
+                    <span
+                      className="text-[9px] font-extrabold px-1 py-0.5 rounded border shrink-0"
+                      style={{
+                        backgroundColor: '#ef444420',
+                        color: '#ef4444',
+                        borderColor: '#ef4444',
+                      }}
+                    >
+                      HIGH
+                    </span>
+                  )}
                 </div>
               ))
             )}
@@ -520,38 +663,53 @@ export const WidgetView: React.FC = () => {
 
       {/* 3. Bottom Action Bar */}
       <nav
-        className="h-11 border-t-2 shrink-0 flex justify-around items-center px-3 z-20"
+        className="px-3 py-2 border-t-2 flex items-center justify-between shrink-0 select-none z-20 gap-2"
         style={{
-          backgroundColor: activeTheme.surfaceContainer,
+          backgroundColor: activeTheme.surface,
           borderColor: activeTheme.border,
         }}
       >
         <button
-          onClick={() => setShowCalendarPopover(true)}
-          className="flex flex-col items-center justify-center hover:opacity-80 transition-all flex-1 h-full cursor-pointer"
-          style={{ color: activeTheme.textSecondary }}
+          onClick={() => setShowCalendarPopover((prev) => !prev)}
+          className="flex items-center gap-1 px-2 py-1 rounded-lg border hover:bg-surface-container hover:scale-105 active:scale-95 transition-all cursor-pointer shrink-0"
+          style={{
+            backgroundColor: activeTheme.surfaceContainerHigh,
+            borderColor: activeTheme.border,
+            color: activeTheme.textPrimary,
+          }}
+          title="Pick Date"
         >
           <CalendarIcon className="w-3.5 h-3.5" />
-          <span className="text-[9px] font-bold">Calendar</span>
+          <span className="text-[10px] font-bold">Calendar</span>
         </button>
 
-        <button
-          onClick={() => setShowQuickAddTask(true)}
-          className="flex flex-col items-center justify-center hover:opacity-80 transition-all flex-1 h-full cursor-pointer"
-          style={{ color: activeTheme.textSecondary }}
-        >
-          <CheckSquare className="w-3.5 h-3.5" />
-          <span className="text-[9px] font-bold">+ Task</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={() => setShowQuickAddTask(true)}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 font-bold text-[10px] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            style={{
+              backgroundColor: activeTheme.primary,
+              color: activeTheme.onPrimary,
+              borderColor: activeTheme.border,
+            }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Task</span>
+          </button>
 
-        <button
-          onClick={() => handleOpenMain('calendar:add-event')}
-          className="flex flex-col items-center justify-center hover:opacity-80 transition-all flex-1 h-full cursor-pointer"
-          style={{ color: activeTheme.textSecondary }}
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span className="text-[9px] font-bold">+ Event</span>
-        </button>
+          <button
+            onClick={() => handleOpenMain('calendar:add-event')}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 font-bold text-[10px] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            style={{
+              backgroundColor: activeTheme.secondaryContainer,
+              color: activeTheme.onSecondaryContainer,
+              borderColor: activeTheme.border,
+            }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Event</span>
+          </button>
+        </div>
       </nav>
 
       {/* Quick Task Creation Modal */}
@@ -615,7 +773,7 @@ export const WidgetView: React.FC = () => {
         </div>
       )}
 
-      {/* Three-Dot Settings Menu Overlay */}
+      {/* Simplified Widget Options Menu Overlay */}
       {showMenu && (
         <div
           className="fixed inset-0 z-50 pointer-events-auto select-none"
@@ -624,7 +782,7 @@ export const WidgetView: React.FC = () => {
           <div className="absolute inset-0" onClick={() => setShowMenu(false)} />
 
           <div
-            className="absolute right-3 top-10 w-56 rounded-2xl border-2 p-2 shadow-2xl flex flex-col gap-1 text-xs animate-fade-in"
+            className="absolute right-3 top-10 w-52 rounded-2xl border-2 p-2 shadow-2xl flex flex-col gap-1 text-xs animate-fade-in"
             style={{
               backgroundColor: activeTheme.surfaceContainerHigh,
               borderColor: activeTheme.border,
@@ -633,32 +791,21 @@ export const WidgetView: React.FC = () => {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-2.5 pt-1 pb-0.5 font-extrabold text-[9px] uppercase tracking-wider" style={{ color: activeTheme.textMuted }}>
-              Widget Dimensions
-            </div>
+            {/* Switch to Compact Mode Button */}
             <button
-              onClick={() => handleSetSize('compact')}
-              className="w-full h-8 px-2.5 rounded-lg border hover:bg-surface-container flex items-center justify-between transition-colors cursor-pointer"
-              style={{ borderColor: activeTheme.border }}
+              onClick={handleEnterCompact}
+              className="w-full h-8 px-2.5 rounded-lg border hover:bg-surface-container flex items-center justify-between transition-colors cursor-pointer font-bold"
+              style={{
+                backgroundColor: activeTheme.primaryContainer,
+                color: activeTheme.onPrimaryContainer,
+                borderColor: activeTheme.border,
+              }}
             >
-              <span className="font-semibold">Compact (300×420)</span>
-              {settings?.widgetSize === 'compact' && <Check className="w-3.5 h-3.5" />}
-            </button>
-            <button
-              onClick={() => handleSetSize('standard')}
-              className="w-full h-8 px-2.5 rounded-lg border hover:bg-surface-container flex items-center justify-between transition-colors cursor-pointer"
-              style={{ borderColor: activeTheme.border }}
-            >
-              <span className="font-semibold">Standard (340×520)</span>
-              {settings?.widgetSize === 'standard' && <Check className="w-3.5 h-3.5" />}
-            </button>
-            <button
-              onClick={() => handleSetSize('large')}
-              className="w-full h-8 px-2.5 rounded-lg border hover:bg-surface-container flex items-center justify-between transition-colors cursor-pointer"
-              style={{ borderColor: activeTheme.border }}
-            >
-              <span className="font-semibold">Large (380×640)</span>
-              {settings?.widgetSize === 'large' && <Check className="w-3.5 h-3.5" />}
+              <div className="flex items-center gap-2">
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>Compact Daisy Mode</span>
+              </div>
+              <span className="text-[10px]">🌼</span>
             </button>
 
             <div className="my-1 border-t-2" style={{ borderColor: activeTheme.outlineVariant + '40' }} />

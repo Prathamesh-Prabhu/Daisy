@@ -32,7 +32,7 @@ export const MainAppView: React.FC = () => {
       setSelectedDate(todayStr);
     }
   }, [todayStr, activeTab]);
-  
+
   // Date-scoped and global collections
   const [dateTasks, setDateTasks] = useState<Task[]>([]);
   const [allTasks, setAllTasks] = useState<Task[]>([]);
@@ -272,7 +272,10 @@ export const MainAppView: React.FC = () => {
   };
 
   const handleToggleTheme = async () => {
-    const nextTheme: ThemeId = activeTheme.isDark ? 'light' : 'dark';
+    const cycle: ThemeId[] = ['light', 'dark', 'metallic'];
+    const currentIndex = cycle.indexOf(activeTheme.id);
+    const nextIndex = (currentIndex === -1 ? 0 : currentIndex + 1) % cycle.length;
+    const nextTheme = cycle[nextIndex];
     await handleSaveSettings({ theme: nextTheme });
   };
 

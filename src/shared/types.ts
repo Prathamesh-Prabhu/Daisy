@@ -1,6 +1,6 @@
 export type Priority = 'low' | 'medium' | 'high';
 export type WidgetSize = 'compact' | 'standard' | 'large';
-export type ThemeId = 'light' | 'dark';
+export type ThemeId = 'light' | 'dark' | 'metallic';
 export type EventCategory = 'Contest' | 'Study' | 'College' | 'Reminder' | 'Personal' | 'Other';
 
 export interface Task {
@@ -61,6 +61,8 @@ export interface AppSettings {
   theme: ThemeId;
   widgetSize: WidgetSize;
   widgetPosition: { x: number; y: number } | null;
+  widgetMode?: 'full' | 'compact';
+  savedFullBounds?: WindowBounds | null;
   alwaysOnTop: boolean;
   launchOnStartup?: boolean;
   showCompletedTasks: boolean;
@@ -99,14 +101,14 @@ export interface DaisyAPI {
   toggleTask: (id: string) => Promise<Task | null>;
   deleteTask: (id: string) => Promise<boolean>;
   updateTask: (id: string, updates: Partial<Task>) => Promise<Task | null>;
-  
+
   // Local Calendar Events
   getCalendarEvents: (date: string) => Promise<CalendarEvent[]>;
   getAllCalendarEvents: () => Promise<CalendarEvent[]>;
   addCalendarEvent: (event: Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>) => Promise<CalendarEvent>;
   updateCalendarEvent: (id: string, updates: Partial<CalendarEvent>) => Promise<CalendarEvent | null>;
   deleteCalendarEvent: (id: string) => Promise<boolean>;
-  
+
   // Templates (Recurring Daily Tasks)
   getTemplates: () => Promise<DailyTemplate[]>;
   saveTemplate: (template: DailyTemplate) => Promise<DailyTemplate>;
@@ -118,6 +120,12 @@ export interface DaisyAPI {
   saveSettings: (settings: Partial<AppSettings>) => Promise<AppSettings>;
   setWidgetSize: (size: WidgetSize) => Promise<void>;
   setAlwaysOnTop: (flag: boolean) => Promise<void>;
+  setWidgetCompact: (isCompact: boolean) => Promise<void>;
+  toggleWidgetCompact: () => Promise<void>;
+  showWidget: () => Promise<void>;
+  getWidgetMode: () => Promise<'full' | 'compact'>;
+  moveWidgetBy: (dx: number, dy: number) => Promise<void>;
+  setWidgetPosition: (x: number, y: number) => Promise<void>;
   openMainWindow: (tab?: string) => Promise<void>;
   closeWidget: () => Promise<void>;
   minimizeMainWindow: () => Promise<void>;
@@ -128,6 +136,7 @@ export interface DaisyAPI {
   triggerCommandPalette: () => Promise<void>;
   closeCommandPalette: () => Promise<void>;
   onStateUpdate: (callback: () => void) => () => void;
+  onWidgetModeChanged?: (callback: (mode: 'full' | 'compact') => void) => () => void;
   onNotificationTriggered?: (callback: (payload: NotificationPayload) => void) => () => void;
   onOpenCommandPalette?: (callback: () => void) => () => void;
   onFocusCommandInput?: (callback: () => void) => () => void;

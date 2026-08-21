@@ -95,8 +95,8 @@ function runLocalCalendarTests() {
   console.assert(formatEventDuration(updatedEvent) === '2h', 'Test 5.3: Duration remains 2h');
   console.log('✓ Test 5: Event editing model verified');
 
-  // Test 6: Theme System Token Validation (Light & Dark)
-  const themeIds = ['dark', 'light'] as const;
+  // Test 6: Theme System Token Validation (Light, Dark, and Metallic Glass)
+  const themeIds = ['dark', 'light', 'metallic'] as const;
   themeIds.forEach((id) => {
     const theme = getTheme(id);
     console.assert(theme.id === id, `Test 6 Failed: Theme ID mismatch for ${id}`);
@@ -104,7 +104,7 @@ function runLocalCalendarTests() {
     console.assert(Boolean(theme.primary), `Test 6 Failed: Theme primary missing for ${id}`);
     console.assert(Boolean(theme.categoryColors.Contest), `Test 6 Failed: Contest color missing for ${id}`);
   });
-  console.log('✓ Test 6: Light and Dark Neo-Brutalist themes validated');
+  console.log('✓ Test 6: Light, Dark, and Metallic Glass themes validated');
 
   console.log('All localCalendar tests PASSED successfully!\n');
 }

@@ -34,32 +34,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
     icon: React.ReactNode;
     badge?: string;
   }> = [
-    {
-      id: 'today',
-      label: 'Daily Plan',
-      icon: <CalendarDays className="w-5 h-5" />,
-    },
-    {
-      id: 'tasks',
-      label: 'Tasks',
-      icon: <CheckSquare className="w-5 h-5" />,
-    },
-    {
-      id: 'calendar',
-      label: 'Calendar',
-      icon: <CalendarDays className="w-5 h-5" />,
-    },
-    {
-      id: 'templates',
-      label: 'Templates',
-      icon: <LayoutTemplate className="w-5 h-5" />,
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: <Palette className="w-5 h-5" />,
-    },
-  ];
+      {
+        id: 'today',
+        label: 'Daily Plan',
+        icon: <CalendarDays className="w-5 h-5" />,
+      },
+      {
+        id: 'tasks',
+        label: 'Tasks',
+        icon: <CheckSquare className="w-5 h-5" />,
+      },
+      {
+        id: 'calendar',
+        label: 'Calendar',
+        icon: <CalendarDays className="w-5 h-5" />,
+      },
+      {
+        id: 'templates',
+        label: 'Templates',
+        icon: <LayoutTemplate className="w-5 h-5" />,
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        icon: <Palette className="w-5 h-5" />,
+      },
+    ];
 
   return (
     <aside
@@ -112,11 +112,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`flex items-center justify-between p-3 rounded-xl border-2 font-bold text-sm transition-all cursor-pointer ${
-                  isActive
+                className={`flex items-center justify-between p-3 rounded-xl border-2 font-bold text-sm transition-all cursor-pointer ${isActive
                     ? 'translate-x-1'
                     : 'border-transparent hover:translate-x-1'
-                }`}
+                  }`}
                 style={{
                   backgroundColor: isActive
                     ? activeTheme.primaryContainer
@@ -150,6 +149,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* 3. Bottom Utility Area */}
       <div className="flex flex-col gap-2 pt-4 border-t-2" style={{ borderColor: activeTheme.border }}>
+        {/* Show Widget Action Button */}
+        <button
+          onClick={() => window.daisyAPI?.showWidget?.()}
+          className="flex items-center justify-between p-3 rounded-xl border-2 font-bold text-xs hover:translate-x-1 transition-all cursor-pointer"
+          style={{
+            backgroundColor: activeTheme.primaryContainer,
+            borderColor: activeTheme.border,
+            color: activeTheme.onPrimaryContainer,
+            boxShadow: activeTheme.isDark ? '2px 2px 0px 0px #ffffff' : '2px 2px 0px 0px #000000',
+          }}
+          title="Show or restore the desktop widget"
+        >
+          <div className="flex items-center gap-2">
+            <DaisyLogo size={16} />
+            <span className="font-bold">Show Widget</span>
+          </div>
+          <span className="text-[10px] font-bold">🌼</span>
+        </button>
+
         {/* Quick Command Launcher Button */}
         <button
           onClick={onOpenCommandPalette}
@@ -171,7 +189,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </span>
         </button>
 
-        {/* Theme Mode Toggle Button */}
+        {/* Theme Mode Toggle Button (Light -> Dark -> Metallic Glass) */}
         <button
           onClick={onToggleTheme}
           className="flex items-center justify-between p-3 rounded-xl border-2 font-bold text-xs hover:translate-x-1 transition-all cursor-pointer"
@@ -180,18 +198,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             borderColor: activeTheme.border,
             color: activeTheme.textSecondary,
           }}
-          title="Toggle Light / Dark theme"
+          title="Cycle Theme: Light -> Dark -> Metallic Glass"
         >
           <div className="flex items-center gap-2">
-            {activeTheme.isDark ? (
-              <Moon className="w-4 h-4 text-purple-300" />
-            ) : (
+            {activeTheme.id === 'light' ? (
               <Sun className="w-4 h-4 text-amber-500" />
+            ) : activeTheme.id === 'metallic' ? (
+              <Sparkles className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-purple-300" />
             )}
-            <span>{activeTheme.isDark ? 'Dark Theme' : 'Light Theme'}</span>
+            <span>{activeTheme.name}</span>
           </div>
           <span className="text-[10px] uppercase tracking-wider font-bold">
-            {activeTheme.isDark ? '🌙' : '☀️'}
+            {activeTheme.emoji}
           </span>
         </button>
       </div>

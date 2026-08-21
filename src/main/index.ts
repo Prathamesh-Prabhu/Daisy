@@ -3,7 +3,14 @@ import path from 'path';
 import { LocalDatabase } from './database';
 import { LocalCalendarService } from './services/calendarService';
 import { ReminderScheduler } from './services/reminderScheduler';
-import { createWidgetWindow, updateWidgetSize } from './windows/widgetWindow';
+import {
+  createWidgetWindow,
+  updateWidgetSize,
+  setWidgetBounds,
+  COMPACT_DIMENSIONS,
+  getFullWidgetDimensions,
+  clampPositionToDisplayWorkArea,
+} from './windows/widgetWindow';
 import { createMainWindow } from './windows/mainWindow';
 import { createCommandWindow } from './windows/commandWindow';
 import { AppSettings, WidgetSize, DailyTemplate, SoundProfile } from '../shared/types';
@@ -124,8 +131,139 @@ function closeCommandPaletteInternal() {
 function saveWidgetPositionNow() {
   if (widgetWin && !widgetWin.isDestroyed()) {
     const [x, y] = widgetWin.getPosition();
-    db.saveSettings({ widgetPosition: { x, y } });
+    const settings = db.getSettings();
+    if (settings.widgetMode === 'compact') {
+      db.saveSettings({ widgetPosition: { x, y } });
+    } else {
+      const [width, height] = widgetWin.getSize();
+      db.saveSettings({
+        widgetPosition: { x, y },
+        savedFullBounds: { x, y, width, height },
+      });
+    }
   }
+}
+
+function setupWidgetWindowEvents(win: BrowserWindow) {
+  win.on('move', () => {
+    if (moveDebounceTimer) clearTimeout(moveDebounceTimer);
+    moveDebounceTimer = setTimeout(() => {
+      saveWidgetPositionNow();
+    }, 250);
+  });
+
+  win.on('moved', () => {
+    if (moveDebounceTimer) clearTimeout(moveDebounceTimer);
+    saveWidgetPositionNow();
+  });
+
+  win.on('close', () => {
+    saveWidgetPositionNow();
+  });
+
+  win.on('closed', () => {
+    widgetWin = null;
+  });
+}
+
+function setWidgetCompactModeInternal(isCompact: boolean) {
+  const currentWin = getOrCreateWidgetWindowInternal(false);
+  if (!currentWin || currentWin.isDestroyed()) return;
+
+  const currentSettings = db.getSettings();
+  const currentMode = currentSettings.widgetMode || 'full';
+
+  if (isCompact) {
+    if (currentMode === 'full') {
+      // Entering compact mode: save full bounds and position
+      const [x, y] = currentWin.getPosition();
+      const [width, height] = currentWin.getSize();
+      db.saveSettings({
+        widgetMode: 'compact',
+        widgetPosition: { x, y },
+        savedFullBounds: { x, y, width, height },
+      });
+      // Resize to compact dimensions at current anchor
+      setWidgetBounds(currentWin, {
+        x,
+        y,
+        width: COMPACT_DIMENSIONS.width,
+        height: COMPACT_DIMENSIONS.height,
+      });
+    } else {
+      // Already compact, ensure correct dimensions
+      const [x, y] = currentWin.getPosition();
+      setWidgetBounds(currentWin, {
+        x,
+        y,
+        width: COMPACT_DIMENSIONS.width,
+        height: COMPACT_DIMENSIONS.height,
+      });
+    }
+    currentWin.webContents.send('daisy:widget-mode-changed', 'compact');
+  } else {
+    // Restoring to Full Widget
+    const [currentX, currentY] = currentWin.getPosition();
+    const fullDims = getFullWidgetDimensions(currentSettings);
+    const clamped = clampPositionToDisplayWorkArea(
+      currentX,
+      currentY,
+      fullDims.width,
+      fullDims.height
+    );
+
+    db.saveSettings({
+      widgetMode: 'full',
+      widgetPosition: { x: clamped.x, y: clamped.y },
+      savedFullBounds: {
+        x: clamped.x,
+        y: clamped.y,
+        width: fullDims.width,
+        height: fullDims.height,
+      },
+    });
+
+    setWidgetBounds(currentWin, {
+      x: clamped.x,
+      y: clamped.y,
+      width: fullDims.width,
+      height: fullDims.height,
+    });
+
+    currentWin.webContents.send('daisy:widget-mode-changed', 'full');
+  }
+
+  if (currentWin.isMinimized()) currentWin.restore();
+  currentWin.show();
+  currentWin.focus();
+  broadcastStateUpdate();
+}
+
+function getOrCreateWidgetWindowInternal(forceFullMode = false): BrowserWindow {
+  if (widgetWin && !widgetWin.isDestroyed()) {
+    if (widgetWin.isMinimized()) widgetWin.restore();
+    if (forceFullMode) {
+      const currentSettings = db.getSettings();
+      if (currentSettings.widgetMode === 'compact') {
+        setWidgetCompactModeInternal(false);
+      }
+    }
+    widgetWin.show();
+    widgetWin.focus();
+    return widgetWin;
+  }
+
+  const settings = db.getSettings();
+  if (forceFullMode && settings.widgetMode === 'compact') {
+    settings.widgetMode = 'full';
+    db.saveSettings({ widgetMode: 'full' });
+  }
+
+  widgetWin = createWidgetWindow(settings);
+  widgetWin.loadURL(getRendererUrl('widget'));
+  setupWidgetWindowEvents(widgetWin);
+
+  return widgetWin;
 }
 
 function registerIpcHandlers() {
@@ -223,7 +361,7 @@ function registerIpcHandlers() {
       if (updates.alwaysOnTop !== undefined) {
         widgetWin.setAlwaysOnTop(updates.alwaysOnTop);
       }
-      if (updates.widgetSize !== undefined) {
+      if (updates.widgetSize !== undefined && updated.widgetMode !== 'compact') {
         updateWidgetSize(widgetWin, updates.widgetSize);
       }
     }
@@ -256,12 +394,15 @@ function registerIpcHandlers() {
     closeCommandPaletteInternal();
   });
 
-  // Window IPC
+  // Window & Widget Lifecycle IPC
   ipcMain.handle('widget:set-size', (_evt, size: WidgetSize) => {
     db.saveSettings({ widgetSize: size });
     if (widgetWin && !widgetWin.isDestroyed()) {
-      updateWidgetSize(widgetWin, size);
-      saveWidgetPositionNow();
+      const s = db.getSettings();
+      if (s.widgetMode !== 'compact') {
+        updateWidgetSize(widgetWin, size);
+        saveWidgetPositionNow();
+      }
     }
     broadcastStateUpdate();
   });
@@ -272,6 +413,38 @@ function registerIpcHandlers() {
       widgetWin.setAlwaysOnTop(flag);
     }
     broadcastStateUpdate();
+  });
+
+  ipcMain.handle('widget:set-compact', (_evt, isCompact: boolean) => {
+    setWidgetCompactModeInternal(isCompact);
+  });
+
+  ipcMain.handle('widget:toggle-compact', () => {
+    const s = db.getSettings();
+    setWidgetCompactModeInternal(s.widgetMode !== 'compact');
+  });
+
+  ipcMain.handle('widget:show', () => {
+    getOrCreateWidgetWindowInternal(true);
+  });
+
+  ipcMain.handle('widget:get-mode', () => {
+    return db.getSettings().widgetMode || 'full';
+  });
+
+  ipcMain.handle('widget:move-by', (_evt, dx: number, dy: number) => {
+    if (widgetWin && !widgetWin.isDestroyed()) {
+      const [x, y] = widgetWin.getPosition();
+      widgetWin.setPosition(Math.round(x + dx), Math.round(y + dy));
+      saveWidgetPositionNow();
+    }
+  });
+
+  ipcMain.handle('widget:set-position', (_evt, x: number, y: number) => {
+    if (widgetWin && !widgetWin.isDestroyed()) {
+      widgetWin.setPosition(Math.round(x), Math.round(y));
+      saveWidgetPositionNow();
+    }
   });
 
   ipcMain.handle('window:open-main', (_evt, tab?: string) => {
@@ -348,36 +521,12 @@ app.whenReady().then(() => {
     console.error('Error registering global shortcut:', err);
   }
 
-  const settings = db.getSettings();
-
-  // 1. Show the desktop widget at startup
-  widgetWin = createWidgetWindow(settings);
-  widgetWin.loadURL(getRendererUrl('widget'));
+  // 1. Show the desktop widget at startup (respects saved full/compact mode)
+  getOrCreateWidgetWindowInternal(false);
 
   // 2. Pre-create the Command Palette window in background for zero-latency popping
   commandWin = createCommandWindow();
   commandWin.loadURL(getRendererUrl('command'));
-
-  // Track and persist widget position on move with debouncing
-  widgetWin.on('move', () => {
-    if (moveDebounceTimer) clearTimeout(moveDebounceTimer);
-    moveDebounceTimer = setTimeout(() => {
-      saveWidgetPositionNow();
-    }, 250);
-  });
-
-  widgetWin.on('moved', () => {
-    if (moveDebounceTimer) clearTimeout(moveDebounceTimer);
-    saveWidgetPositionNow();
-  });
-
-  widgetWin.on('close', () => {
-    saveWidgetPositionNow();
-  });
-
-  widgetWin.on('closed', () => {
-    widgetWin = null;
-  });
 });
 
 app.on('will-quit', () => {

@@ -68,6 +68,7 @@ html, body, #root {
   overflow: hidden;
   user-select: none;
   box-sizing: border-box;
+  background: transparent;
 }
 
 /* Slide Up Animation */
